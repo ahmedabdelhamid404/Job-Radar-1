@@ -1,0 +1,23 @@
+config.yaml
+jobs.db
+*.log
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Node / Vite
+node_modules/
+web/node_modules/
+web/dist/
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Python
+.venv/
+functions/venv/
+functions/__pycache__/

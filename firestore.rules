@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read, write: if owner(uid);
+      match /{sub=**} {
+        allow read, write: if owner(uid);
+      }
+    }
+
+    match /secrets/{uid} {
+      allow read, write: if owner(uid);
+    }
+  }
+}
