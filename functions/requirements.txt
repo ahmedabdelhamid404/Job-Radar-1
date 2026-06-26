@@ -2,3 +2,7 @@ firebase-functions
 firebase-admin
 requests
 feedparser
+apify-client
+openai
+pypdf
+python-docx

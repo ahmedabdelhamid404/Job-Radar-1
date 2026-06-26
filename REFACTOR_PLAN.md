@@ -13,11 +13,11 @@ next phase until the previous phase passes.
 | Area | Decision |
 |---|---|
 | Frontend | React + Vite + TypeScript, Tailwind CSS, TanStack Query, React Router. Hosted on Firebase Hosting. |
-| Backend | Python 3.12 Cloud Functions for Firebase, 2nd gen, via `firebase-functions` and `firebase-admin`. |
+| Backend | Free/Spark production mode avoids Firebase Cloud Functions because deployment requires Blaze. Existing Python Functions remain for local/emulator work and can be deployed later only if Blaze is enabled. |
 | Database | Cloud Firestore replaces SQLite. |
-| File storage | Firebase Storage for CV uploads. |
+| File storage | Cloudinary unsigned upload preset for CV/PDF uploads. Firebase Storage remains available for other app files if the project is upgraded/configured later. |
 | Auth | Firebase Auth with Email/Password and Google sign-in. |
-| Scheduling | Scheduled Cloud Functions using Python `scheduler_fn.on_schedule`, hourly, then per-profile dispatch. |
+| Scheduling | Not available on Firebase Spark. Later no-pay options: GitHub Actions scheduled job or a free Cloudflare Worker/Cron Worker. |
 | Tenancy | One profile per Firebase Auth user. All user data is keyed by `uid`. |
 | Credentials | Bring-your-own keys. Each user stores their own Apify token, Bynara key, Telegram bot token, and SMTP credentials. |
 | Sources at launch | No-key sources: RemoteOK, Remotive, Arbeitnow, Jobicy, WeWorkRemotely, Himalayas. Apify sources: LinkedIn, Indeed, Wuzzuf, Bayt. Existing Jooble/Adzuna wrappers are intentionally not launch sources; they can be re-added later as optional BYO-key sources. |
@@ -175,8 +175,17 @@ Snake_case to camelCase mapping for scoring:
   },
 
   "cv": {
+    "provider": "cloudinary",
     "fileName": "string",
-    "storagePath": "cvs/{uid}/<file>",
+    "storagePath": "string",
+    "cloudinary": {
+      "assetId": "string",
+      "publicId": "string",
+      "secureUrl": "string",
+      "resourceType": "raw",
+      "format": "pdf|docx|txt|md",
+      "bytes": 0
+    },
     "uploadedAt": "Timestamp|null",
     "parsedText": "string",
     "structured": {}
@@ -435,6 +444,12 @@ def run_scan(uid, trigger="manual") -> dict:
 
 ### 4.6 Cloud Functions
 
+Production note: this section is not deployable on the Firebase Spark plan.
+Firebase requires Blaze to enable the APIs used by Cloud Functions 2nd gen
+(`cloudbuild.googleapis.com` and `artifactregistry.googleapis.com`). For the
+free/Spark track, do not deploy Functions; move critical user actions to the
+frontend or to a separate free worker provider.
+
 Use Python callable functions from `firebase_functions.https_fn` and scheduled
 functions from `firebase_functions.scheduler_fn`.
 
@@ -443,7 +458,8 @@ Callable functions require `request.auth`.
 | Function | Input | Behavior | Output |
 |---|---|---|---|
 | `run_scan_now` | `{}` | `pipeline.run_scan(uid, "manual")` | `{gathered, new}` |
-| `parse_cv` | `{}` | Extract CV text from Storage, save `cv.parsedText`, optionally save `cv.structured` when AI is enabled and configured. | `{ok, chars}` |
+| `sign_cloudinary_upload` | `{fileName}` | Optional local/Blaze helper only. The Spark production path uses Cloudinary unsigned upload presets instead. | `{cloudName, apiKey, timestamp, folder, publicId, signature, resourceType}` |
+| `parse_cv` | `{}` | Optional local/Blaze helper only. The Spark production path extracts CV text in the browser and saves `cv.parsedText` with Firestore SDK. | `{ok, chars}` |
 | `ai_cover_letter` | `{jobId}` | Generate and save `jobs/{jobId}.ai.coverLetter`. | `{text}` |
 | `ai_interview_prep` | `{jobId}` | Generate and save `jobs/{jobId}.ai.interviewPrep`. | `{text}` |
 | `ai_chat` | `{jobId, message}` | Append user message, call Bynara with job/CV/profile/history context, append assistant message. | `{reply}` |
@@ -547,7 +563,7 @@ web/
   3. Credentials: Apify token, Bynara key, model, Telegram bot token/chat ID,
      optional SMTP. Test buttons call `validate_keys` and `send_test_telegram`.
   4. Sources: toggle each source; Apify sources expose actor ID and input JSON.
-  5. CV upload to Storage, then call `parse_cv`.
+  5. CV upload to Cloudinary unsigned preset, then parse CV text in the browser.
 - Dashboard: status tabs, job cards, score breakdown, matched skills, market,
   CV recommendation, age, source, apply link, status actions, filters, and
   `Run scan now`.
@@ -673,8 +689,9 @@ Accept:
 
 Tasks:
 
-1. Implement Settings/CV upload to Storage.
-2. Implement `parse_cv`.
+1. Implement Settings/CV upload to Cloudinary using an unsigned upload preset.
+2. Implement browser-side CV parsing for PDF, DOCX, TXT, and MD; keep backend
+   `parse_cv` only as a local/Blaze fallback.
 3. Implement `core/ai.py`.
 4. Implement `ai_cover_letter`, `ai_interview_prep`, and `ai_chat`.
 5. Implement JobDetail, AIPanel, and ChatBox.
@@ -686,6 +703,11 @@ Accept:
 
 ### Phase 7: Telegram and Scheduling
 
+Spark/free note: backend Telegram and scheduled dispatch code can be implemented
+and emulator-tested in this phase, but it must not be deployed to Firebase
+Functions unless Blaze is enabled. Production scheduling on the no-pay path must
+use a later free worker option such as GitHub Actions cron or Cloudflare Cron.
+
 Tasks:
 
 1. Port Telegram digest formatting to `core/telegram.py`.
@@ -696,9 +718,9 @@ Tasks:
 
 Accept:
 
-- Test Telegram message arrives.
-- Forcing a matching scheduled hour in emulator produces a scan and a digest of
-  only new jobs.
+- In emulator or a future Blaze deployment, the test Telegram message arrives.
+- In emulator or a future Blaze deployment, forcing a matching scheduled hour
+  produces a scan and a digest of only new jobs.
 
 ### Phase 8: Onboarding and Polish
 
@@ -711,24 +733,48 @@ Tasks:
 
 Accept:
 
-- A brand-new account can go from sign-up to configured to first scan with no
-  manual Firestore editing.
+- A brand-new account can go from sign-up to configured with no manual
+  Firestore editing.
+- First scan works in the Functions emulator or after a later Spark-compatible
+  scan runner is implemented.
 
-### Phase 9: Deploy and Cleanup
+### Phase 9: Spark Deploy and Documentation
 
 Tasks:
 
-1. Pin region and verify Blaze billing.
-2. Build web and deploy hosting, functions, and rules.
+1. Pin region and document that Firebase Functions are emulator/future-Blaze
+   only.
+2. Build web and deploy Hosting plus Firestore rules only.
 3. Smoke test production with one real account.
-4. Delete `/legacy`.
-5. Update `README.md` for the new architecture.
+4. Keep `/legacy` until a full no-pay production path or future Blaze deploy is
+   smoke tested.
+5. Update `README.md` for the new Spark architecture and deploy commands.
 
 Accept:
 
-- Production URL works end-to-end.
-- Scheduled function writes runs.
-- Telegram digests arrive on schedule.
+- Production URL loads, Auth works, onboarding/settings/CV upload work, and
+  Firestore rules are deployed.
+- README documents Spark/no-pay limitations and the exact deploy command.
+
+### Phase 10: Spark Manual Scan Runner
+
+Tasks:
+
+1. Implement a browser-side Apify manual scan runner using each user's
+   `secrets/{uid}.apifyToken`.
+2. Port enough canonical job mapping and heuristic scoring to TypeScript for
+   client-side production scans.
+3. Write scan runs and new jobs directly to Firestore under `users/{uid}`.
+4. Keep Firebase callable scan as emulator/future-Blaze fallback only.
+5. Show clear production messages when no Apify token/source is configured.
+
+Accept:
+
+- On Spark production, an onboarded user with an Apify token and at least one
+  enabled Apify source can click `Run scan now` and see scored jobs without
+  Firebase Functions.
+- Source failures are captured per source and do not abort the whole scan.
+- Disabling an Apify source excludes it from the browser-side scan.
 
 ---
 

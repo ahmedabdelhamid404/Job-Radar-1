@@ -2,6 +2,12 @@ import type { User } from 'firebase/auth'
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 
+import type {
+  AiSettings,
+  AlertSettings,
+  ProfileSettings,
+} from '../lib/queries'
+
 export type UserProfile = {
   email: string
   displayName: string
@@ -9,7 +15,7 @@ export type UserProfile = {
   onboarded: boolean
 }
 
-const defaultProfile = {
+export const defaultProfile: ProfileSettings = {
   headline: 'Senior Angular / Front-end Engineer',
   summaryNotes: '',
   skills: [
@@ -71,7 +77,31 @@ const defaultProfile = {
   maxAgeDays: 7,
 }
 
-const defaultSources = {
+export const defaultAlerts: AlertSettings = {
+  telegram: {
+    enabled: true,
+    chatId: '',
+    sendHours: [8, 13, 19],
+  },
+  email: {
+    enabled: false,
+    to: '',
+  },
+}
+
+export const defaultAi: AiSettings = {
+  enabled: true,
+  model: 'mimo-v2.5-pro-free',
+}
+
+export const DEFAULT_APIFY_ACTORS = {
+  linkedin: 'curious_coder/linkedin-jobs-scraper',
+  indeed: 'borderline/indeed-scraper',
+  wuzzuf: 'blackfalcondata/wuzzuf-scraper',
+  bayt: 'blackfalcondata/bayt-scraper',
+} as const
+
+export const defaultSources = {
   remoteok: { enabled: true },
   remotive: { enabled: true },
   arbeitnow: { enabled: true },
@@ -81,26 +111,26 @@ const defaultSources = {
   linkedin: {
     enabled: false,
     kind: 'apify',
-    actorId: '<default>',
-    input: { location: 'Egypt', rows: 50 },
+    actorId: DEFAULT_APIFY_ACTORS.linkedin,
+    input: { keyword: 'angular', location: 'Egypt', rows: 50 },
   },
   indeed: {
     enabled: false,
     kind: 'apify',
-    actorId: '<default>',
-    input: { country: 'eg', rows: 50 },
+    actorId: DEFAULT_APIFY_ACTORS.indeed,
+    input: { keyword: 'angular', location: 'Egypt', country: 'eg', rows: 50 },
   },
   wuzzuf: {
     enabled: false,
     kind: 'apify',
-    actorId: '<default>',
-    input: { rows: 50 },
+    actorId: DEFAULT_APIFY_ACTORS.wuzzuf,
+    input: { keyword: 'angular', rows: 50 },
   },
   bayt: {
     enabled: false,
     kind: 'apify',
-    actorId: '<default>',
-    input: { rows: 50 },
+    actorId: DEFAULT_APIFY_ACTORS.bayt,
+    input: { keyword: 'angular', location: 'Egypt', rows: 50 },
   },
 }
 
@@ -122,24 +152,15 @@ export async function ensureUserProfile(user: User) {
     profile: defaultProfile,
     sources: defaultSources,
     alerts: {
-      telegram: {
-        enabled: true,
-        chatId: '',
-        sendHours: [8, 13, 19],
-        lastSentAt: null,
-      },
-      email: {
-        enabled: false,
-        to: user.email ?? '',
-      },
+      ...defaultAlerts,
+      email: { ...defaultAlerts.email, to: user.email ?? '' },
     },
-    ai: {
-      enabled: true,
-      model: 'mimo-v2.5-pro-free',
-    },
+    ai: defaultAi,
     cv: {
+      provider: 'cloudinary',
       fileName: '',
       storagePath: '',
+      cloudinary: {},
       uploadedAt: null,
       parsedText: '',
       structured: {},

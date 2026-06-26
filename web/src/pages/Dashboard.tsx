@@ -2,15 +2,20 @@ import { useMutation } from '@tanstack/react-query'
 import {
   BriefcaseBusiness,
   ExternalLink,
+  FileText,
   Filter,
   Loader2,
   LogOut,
+  MessageSquare,
   Play,
   Radar,
+  Settings,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
-import { runScanNow } from '../lib/api'
+import { runClientScan } from '../lib/clientScan'
+import type { UserDocument } from '../lib/scoring'
 import {
   JOB_STATUSES,
   updateJobStatus,
@@ -28,6 +33,8 @@ const statusLabels: Record<JobStatus, string> = {
   dismissed: 'Dismissed',
 }
 
+const EMPTY_JOBS: Job[] = []
+
 export function Dashboard() {
   const { profile, signOutUser, user } = useAuth()
   const [activeStatus, setActiveStatus] = useState<JobStatus>('new')
@@ -37,7 +44,12 @@ export function Dashboard() {
   const jobsQuery = useJobs(user?.uid)
 
   const scanMutation = useMutation({
-    mutationFn: runScanNow,
+    mutationFn: () => {
+      if (!user || !profile) {
+        throw new Error('Missing user profile.')
+      }
+      return runClientScan(user.uid, profile as UserDocument)
+    },
   })
 
   const statusMutation = useMutation({
@@ -55,7 +67,7 @@ export function Dashboard() {
     },
   })
 
-  const jobs = jobsQuery.data ?? []
+  const jobs = jobsQuery.data ?? EMPTY_JOBS
   const counts = useMemo(() => {
     return Object.fromEntries(
       JOB_STATUSES.map((status) => [
@@ -105,14 +117,44 @@ export function Dashboard() {
               {profile?.email || user?.email}
             </p>
           </div>
-          <button
-            className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
-            type="button"
-            onClick={signOutUser}
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            Sign out
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+              to="/settings/cv"
+            >
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              CV
+            </Link>
+            <Link
+              className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+              to="/settings/profile"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              Profile
+            </Link>
+            <Link
+              className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+              to="/settings/sources"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              Sources
+            </Link>
+            <Link
+              className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+              to="/settings/credentials"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              Credentials
+            </Link>
+            <button
+              className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+              type="button"
+              onClick={signOutUser}
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
         </header>
 
         <div className="flex flex-wrap items-center justify-between gap-3 py-6">
@@ -151,6 +193,9 @@ export function Dashboard() {
         {scanMutation.data ? (
           <p className="mb-4 rounded border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-800">
             Gathered {scanMutation.data.gathered}; new {scanMutation.data.new}.
+            {Object.keys(scanMutation.data.sourceErrors).length
+              ? ` Some sources failed: ${Object.keys(scanMutation.data.sourceErrors).join(', ')}.`
+              : ''}
           </p>
         ) : null}
 
@@ -267,9 +312,12 @@ function JobCard({
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded bg-slate-900 text-sm font-bold text-white">
-            {job.score}
-          </div>
+        <div
+          className="grid h-12 w-12 place-items-center rounded bg-slate-900 text-sm font-bold text-white"
+          title={formatScoreBreakdown(job.scoreBreakdown)}
+        >
+          {job.score}
+        </div>
           <select
             className="h-10 rounded border border-slate-300 bg-white px-3 text-sm text-slate-900"
             value={job.status}
@@ -301,16 +349,33 @@ function JobCard({
       <p className="mt-3 text-sm leading-6 text-slate-600">{job.pitch}</p>
 
       {job.url ? (
-        <a
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link
+            className="inline-flex h-9 items-center gap-2 rounded border border-slate-300 px-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+            to={`/jobs/${job.id}`}
+          >
+            <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            AI help
+          </Link>
+          <a
+            className="inline-flex h-9 items-center gap-2 rounded border border-slate-300 px-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+            href={job.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            Apply
+          </a>
+        </div>
+      ) : (
+        <Link
           className="mt-4 inline-flex h-9 items-center gap-2 rounded border border-slate-300 px-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
-          href={job.url}
-          target="_blank"
-          rel="noreferrer"
+          to={`/jobs/${job.id}`}
         >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          Apply
-        </a>
-      ) : null}
+          <MessageSquare className="h-4 w-4" aria-hidden="true" />
+          AI help
+        </Link>
+      )}
     </article>
   )
 }
@@ -332,4 +397,22 @@ function formatAge(posted: number | null) {
     return `${Math.floor(seconds / 3600)}h`
   }
   return `${Math.floor(seconds / 86400)}d`
+}
+
+function formatScoreBreakdown(breakdown: Record<string, unknown> | undefined) {
+  if (!breakdown) {
+    return 'No score breakdown saved yet.'
+  }
+
+  const lines = Object.entries(breakdown)
+    .filter(([, value]) => {
+      if (Array.isArray(value)) {
+        return value.length > 0
+      }
+      return Boolean(value)
+    })
+    .slice(0, 8)
+    .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : value}`)
+
+  return lines.length ? lines.join('\n') : 'No active score signals.'
 }

@@ -19,6 +19,9 @@ web/.env.*
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+functions/.env
+functions/.env.*
+!functions/.env.example
 
 # Python
 .venv/
