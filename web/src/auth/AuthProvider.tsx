@@ -20,6 +20,7 @@ type AuthContextValue = {
   user: User | null
   profile: (UserProfile & DocumentData) | null
   loading: boolean
+  error: string
   signOutUser: () => Promise<void>
 }
 
@@ -32,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
   const [authLoading, setAuthLoading] = useState(true)
   const [profileLoading, setProfileLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     let profileUnsubscribe: Unsubscribe | undefined
@@ -40,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileUnsubscribe?.()
       setUser(nextUser)
       setProfile(null)
+      setError('')
       setAuthLoading(false)
 
       if (!nextUser) {
@@ -48,12 +51,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setProfileLoading(true)
-      await ensureUserProfile(nextUser)
+      try {
+        await ensureUserProfile(nextUser)
 
-      profileUnsubscribe = onSnapshot(doc(db, 'users', nextUser.uid), (snap) => {
-        setProfile((snap.data() as UserProfile & DocumentData) ?? null)
+        profileUnsubscribe = onSnapshot(
+          doc(db, 'users', nextUser.uid),
+          (snap) => {
+            setProfile((snap.data() as UserProfile & DocumentData) ?? null)
+            setProfileLoading(false)
+          },
+          (caught) => {
+            setError(formatProfileError(caught))
+            setProfileLoading(false)
+          },
+        )
+      } catch (caught) {
+        setError(formatProfileError(caught))
         setProfileLoading(false)
-      })
+      }
     })
 
     return () => {
@@ -66,13 +81,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       profile,
+      error,
       loading: authLoading || profileLoading,
       signOutUser: () => signOut(auth),
     }),
-    [authLoading, profile, profileLoading, user],
+    [authLoading, error, profile, profileLoading, user],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+function formatProfileError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error)
+
+  if (message.includes('PERMISSION_DENIED') || message.includes('permission')) {
+    return 'Firestore rejected the profile request. Check that Firestore is enabled and rules are deployed.'
+  }
+
+  if (message.includes('firestore.googleapis.com') || message.includes('disabled')) {
+    return 'Cloud Firestore is not enabled for this Firebase project yet.'
+  }
+
+  return message || 'Could not load your profile.'
 }
 
 export function useAuth() {
