@@ -3,6 +3,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from 'firebase/auth'
+import { FirebaseError } from 'firebase/app'
 import { BriefcaseBusiness, KeyRound, Loader2, Mail } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -38,14 +39,15 @@ export function Login() {
     setSubmitting(true)
 
     try {
+      const normalizedEmail = email.trim()
       if (mode === 'signup') {
-        await createUserWithEmailAndPassword(auth, email, password)
+        await createUserWithEmailAndPassword(auth, normalizedEmail, password)
       } else {
-        await signInWithEmailAndPassword(auth, email, password)
+        await signInWithEmailAndPassword(auth, normalizedEmail, password)
       }
       navigate(returnPath, { replace: true })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Sign in failed')
+      setError(formatAuthError(caught, mode))
     } finally {
       setSubmitting(false)
     }
@@ -59,7 +61,7 @@ export function Login() {
       await signInWithPopup(auth, googleProvider)
       navigate(returnPath, { replace: true })
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Google sign in failed')
+      setError(formatAuthError(caught, 'signin'))
     } finally {
       setSubmitting(false)
     }
@@ -74,8 +76,41 @@ export function Login() {
           </div>
           <div>
             <h1 className="text-xl font-semibold tracking-normal">Job Radar</h1>
-            <p className="text-sm text-slate-600">Sign in to continue</p>
+            <p className="text-sm text-slate-600">
+              {mode === 'signin' ? 'Sign in to continue' : 'Create your account'}
+            </p>
           </div>
+        </div>
+
+        <div className="mb-5 grid grid-cols-2 rounded border border-slate-300 bg-white p-1">
+          <button
+            className={`h-9 rounded text-sm font-semibold transition ${
+              mode === 'signin'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+            type="button"
+            onClick={() => {
+              setMode('signin')
+              setError('')
+            }}
+          >
+            Sign in
+          </button>
+          <button
+            className={`h-9 rounded text-sm font-semibold transition ${
+              mode === 'signup'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+            type="button"
+            onClick={() => {
+              setMode('signup')
+              setError('')
+            }}
+          >
+            Create account
+          </button>
         </div>
 
         <form className="space-y-4" onSubmit={submit}>
@@ -85,7 +120,7 @@ export function Login() {
               className="mt-2 h-11 w-full rounded border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
               type="email"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => setEmail(event.target.value.trimStart())}
               autoComplete="email"
               required
             />
@@ -135,19 +170,32 @@ export function Login() {
           <KeyRound className="h-4 w-4" aria-hidden="true" />
           Google
         </button>
-
-        <button
-          className="mt-5 text-left text-sm font-medium text-teal-700"
-          type="button"
-          onClick={() =>
-            setMode((current) => (current === 'signin' ? 'signup' : 'signin'))
-          }
-        >
-          {mode === 'signin'
-            ? 'Create a new account'
-            : 'Use an existing account'}
-        </button>
       </section>
     </main>
   )
+}
+
+function formatAuthError(error: unknown, mode: 'signin' | 'signup') {
+  if (!(error instanceof FirebaseError)) {
+    return mode === 'signup' ? 'Account creation failed.' : 'Sign in failed.'
+  }
+
+  switch (error.code) {
+    case 'auth/invalid-credential':
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+      return 'The email or password is incorrect for this Firebase project.'
+    case 'auth/email-already-in-use':
+      return 'An account already exists for this email. Use Sign in instead.'
+    case 'auth/weak-password':
+      return 'Use a password with at least 6 characters.'
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-in is not enabled in Firebase Auth.'
+    case 'auth/popup-closed-by-user':
+      return 'The Google sign-in popup was closed.'
+    case 'auth/network-request-failed':
+      return 'Could not reach Firebase Auth. Check your network or emulator settings.'
+    default:
+      return `${error.message} (${error.code})`
+  }
 }
