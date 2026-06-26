@@ -10,6 +10,9 @@ __pycache__/
 node_modules/
 web/node_modules/
 web/dist/
+web/.env
+web/.env.*
+!web/.env.example
 
 # Firebase
 .firebase/

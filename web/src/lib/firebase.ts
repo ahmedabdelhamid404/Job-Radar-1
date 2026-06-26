@@ -45,7 +45,7 @@ declare global {
 
 if (
   import.meta.env.DEV &&
-  import.meta.env.VITE_USE_FIREBASE_EMULATORS !== 'false' &&
+  import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true' &&
   !window.__JOB_RADAR_EMULATORS_CONNECTED__
 ) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', {
