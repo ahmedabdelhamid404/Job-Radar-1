@@ -11,11 +11,6 @@ import {
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
-import {
-  generateCoverLetter,
-  generateInterviewPrep,
-  sendAiChat,
-} from '../lib/api'
 import { useJob, useJobChat } from '../lib/queries'
 
 export function JobDetail() {
@@ -27,10 +22,10 @@ export function JobDetail() {
   const aiEnabled = profile?.ai?.enabled !== false
 
   const coverMutation = useMutation({
-    mutationFn: () => generateCoverLetter(requiredJobId(jobId)),
+    mutationFn: sparkAiUnavailable,
   })
   const prepMutation = useMutation({
-    mutationFn: () => generateInterviewPrep(requiredJobId(jobId)),
+    mutationFn: sparkAiUnavailable,
   })
   const chatMutation = useMutation({
     mutationFn: async () => {
@@ -38,8 +33,9 @@ export function JobDetail() {
       if (!text) {
         throw new Error('Write a message first.')
       }
-      setMessage('')
-      return sendAiChat(requiredJobId(jobId), text)
+      throw new Error(
+        'AI chat is not live on the Spark/no-pay path yet. Use the saved job details for now.',
+      )
     },
   })
 
@@ -274,9 +270,8 @@ function AiTextPanel({
   )
 }
 
-function requiredJobId(jobId: string | undefined) {
-  if (!jobId) {
-    throw new Error('Missing job id.')
-  }
-  return jobId
+async function sparkAiUnavailable(): Promise<{ text: string }> {
+  throw new Error(
+    'AI generation is not live on the Spark/no-pay path yet. Firebase Functions are not deployed.',
+  )
 }

@@ -489,6 +489,25 @@ Local verification after implementation:
   build/lint were not rerun for this specific step.
 - Firebase Functions were not deployed.
 
+## Spark Hotfix: Remove Production Function Calls
+
+Fixed after the deployed Credentials page attempted to call
+`https://europe-west1-job-radar-43817.cloudfunctions.net/send_test_telegram`.
+
+- Settings/Credentials no longer imports or calls `send_test_telegram`.
+- `Validate keys` was changed to a local `Check setup` validation so it does not
+  call `validate_keys`.
+- Telegram testing now opens the GitHub Actions workflow
+  `Hourly Telegram Dispatch`; manual testing should use `force_send=true`.
+- Job detail AI buttons no longer call Firebase Functions in production and now
+  show a clear Spark/no-pay unavailable message.
+- Ran `npm --prefix web run build`; passed.
+- Ran `npm --prefix web run lint`; passed with warnings only.
+- Ran `firebase deploy --only hosting --project job-radar-43817`; passed.
+- `firebase functions:list --project job-radar-43817` still reports
+  `No functions found in project job-radar-43817`.
+- `https://job-radar-43817.web.app` returned HTTP 200.
+
 ## User Requirements Confirmed In Plan
 
 - Each Firebase Auth user has a personal profile.

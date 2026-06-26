@@ -1,10 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Clock, Loader2, Save, Send, ShieldCheck } from 'lucide-react'
+import {
+  ArrowLeft,
+  Clock,
+  ExternalLink,
+  Loader2,
+  Save,
+  ShieldCheck,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
 import { defaultAi, defaultAlerts } from '../../auth/profile'
-import { sendTestTelegram, validateKeys } from '../../lib/api'
 import {
   getSecrets,
   saveAlertAndAiSettings,
@@ -27,6 +33,9 @@ const emptySecrets: SecretSettings = {
   },
 }
 
+const telegramWorkflowUrl =
+  'https://github.com/AbdelrahmanSaeed146/Job-Radar/actions/workflows/hourly-dispatch.yml'
+
 export function CredentialsSettings() {
   const { user, profile } = useAuth()
   const [form, setForm] = useState<SecretSettings>(emptySecrets)
@@ -34,6 +43,7 @@ export function CredentialsSettings() {
   const [ai, setAi] = useState<AiSettings>(defaultAi)
   const [timezone, setTimezone] = useState('Africa/Cairo')
   const [saveMessage, setSaveMessage] = useState('')
+  const [telegramMessage, setTelegramMessage] = useState('')
 
   const secretsQuery = useQuery({
     queryKey: user ? ['secrets', user.uid] : ['secrets', 'anonymous'],
@@ -79,15 +89,12 @@ export function CredentialsSettings() {
       await saveSecrets(user.uid, form)
       await saveAlertAndAiSettings(user.uid, alerts, ai, timezone)
       setSaveMessage('Credentials saved.')
+      setTelegramMessage('')
     },
   })
 
   const validateMutation = useMutation({
-    mutationFn: () => validateKeys(['apify', 'bynara']),
-  })
-
-  const testTelegramMutation = useMutation({
-    mutationFn: sendTestTelegram,
+    mutationFn: () => validateLocalSetup(form),
   })
 
   return (
@@ -302,21 +309,22 @@ export function CredentialsSettings() {
               ) : (
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               )}
-              Validate keys
+              Check setup
             </button>
-            <button
+            <a
               className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-              type="button"
-              onClick={() => testTelegramMutation.mutate()}
-              disabled={testTelegramMutation.isPending}
+              href={telegramWorkflowUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() =>
+                setTelegramMessage(
+                  'Save first, then run the GitHub workflow with force_send=true to test Telegram.',
+                )
+              }
             >
-              {testTelegramMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Send className="h-4 w-4" aria-hidden="true" />
-              )}
-              Test Telegram
-            </button>
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              Open Telegram workflow
+            </a>
           </div>
 
           {saveMessage ? (
@@ -335,24 +343,36 @@ export function CredentialsSettings() {
               {validateMutation.error.message}
             </p>
           ) : null}
-          {testTelegramMutation.data ? (
-            <p
-              className={`text-sm font-semibold ${
-                testTelegramMutation.data.ok ? 'text-teal-700' : 'text-red-700'
-              }`}
-            >
-              Telegram: {testTelegramMutation.data.info}
-            </p>
-          ) : null}
-          {testTelegramMutation.error ? (
-            <p className="text-sm font-semibold text-red-700">
-              {testTelegramMutation.error.message}
+          {telegramMessage ? (
+            <p className="text-sm font-semibold text-teal-700">
+              {telegramMessage}
             </p>
           ) : null}
         </div>
       </section>
     </main>
   )
+}
+
+async function validateLocalSetup(secrets: SecretSettings) {
+  const errors: Record<string, string> = {}
+  const apify = secrets.apifyToken.trim().length > 10
+  const bynara =
+    secrets.bynaraKey.trim().length > 10 &&
+    secrets.bynaraBaseUrl.trim().startsWith('https://')
+
+  if (!apify) {
+    errors.apify = 'Apify token is missing or too short.'
+  }
+  if (!bynara) {
+    errors.bynara = 'Bynara key or HTTPS base URL is missing.'
+  }
+
+  return {
+    apify,
+    bynara,
+    errors,
+  }
 }
 
 function toggleHour(hours: number[], hour: number) {
