@@ -11,6 +11,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
+import { DashboardLayout } from '../components/DashboardLayout'
 import { useJob, useJobChat } from '../lib/queries'
 
 export function JobDetail() {
@@ -44,22 +45,26 @@ export function JobDetail() {
   const interviewPrep = prepMutation.data?.text ?? job?.ai?.interviewPrep ?? ''
   const chatMessages = chatQuery.data ?? []
   const matched = useMemo(() => job?.matched?.slice(0, 8) ?? [], [job])
+  const highScore = (job?.score ?? 0) >= 80
 
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-950">
-      <section className="mx-auto max-w-6xl">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+    <DashboardLayout>
+      <div className="mx-auto max-w-5xl">
+        {/* Header */}
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-4 animate-fade-in-up">
           <div>
-            <p className="text-sm font-semibold text-teal-700">Job detail</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-normal">
+            <p className="text-xs font-medium uppercase tracking-wider text-primary mb-2">
+              Job detail
+            </p>
+            <h1 className="font-display text-2xl font-bold text-foreground lg:text-3xl">
               {job?.title || 'Loading job'}
             </h1>
-            <p className="mt-2 text-sm text-slate-600">
-              {job?.company || ''} {job?.location ? `- ${job.location}` : ''}
+            <p className="mt-2 text-sm text-muted-foreground">
+              {job?.company || ''} {job?.location ? `— ${job.location}` : ''}
             </p>
           </div>
           <Link
-            className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97]"
             to="/"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -68,48 +73,60 @@ export function JobDetail() {
         </header>
 
         {jobQuery.isLoading ? (
-          <div className="grid min-h-48 place-items-center text-sm text-slate-600">
-            Loading
+          <div className="grid min-h-48 place-items-center">
+            <div className="flex items-center gap-3 text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span className="text-sm">Loading...</span>
+            </div>
           </div>
         ) : null}
 
         {!jobQuery.isLoading && !job ? (
-          <div className="grid min-h-48 place-items-center border border-dashed border-slate-300 bg-white text-sm text-slate-600">
-            Job not found.
+          <div className="grid min-h-48 place-items-center rounded-xl border border-dashed border-border/50 bg-card/30">
+            <p className="text-sm text-muted-foreground">Job not found.</p>
           </div>
         ) : null}
 
         {job ? (
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
-            <section className="grid gap-5">
-              <article className="border border-slate-200 bg-white p-5">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <section className="grid gap-6">
+              {/* Job overview card */}
+              <article className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up" style={{ animationDelay: '50ms' }}>
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <div className="mb-3 flex flex-wrap gap-2 text-xs font-semibold uppercase text-slate-500">
-                      <span>{job.source}</span>
-                      <span>{job.market}</span>
-                      <span>{job.remote || 'onsite'}</span>
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      {[job.source, job.market, job.remote || 'onsite'].map((tag, i) => (
+                        <span className="text-xs font-medium text-muted-foreground bg-muted/40 rounded-full px-2.5 py-0.5" key={i}>
+                          {tag}
+                        </span>
+                      ))}
                     </div>
-                    <h2 className="text-xl font-semibold tracking-normal">
+                    <h2 className="font-display text-xl font-semibold">
                       {job.title}
                     </h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {job.company || 'Unknown company'}
                     </p>
                   </div>
-                  <div className="grid h-14 w-14 place-items-center rounded bg-slate-900 text-base font-bold text-white">
+                  <div
+                    className={`grid h-16 w-16 place-items-center rounded-full text-lg font-bold transition-shadow ${
+                      highScore
+                        ? 'bg-primary/15 text-primary score-glow animate-pulse-glow'
+                        : 'bg-muted text-foreground'
+                    }`}
+                  >
                     {job.score}
                   </div>
                 </div>
 
-                <p className="mt-4 text-sm leading-6 text-slate-700">
+                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
                   {job.pitch}
                 </p>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   {matched.map((skill) => (
                     <span
-                      className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700"
+                      className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary"
                       key={skill}
                     >
                       {skill}
@@ -119,7 +136,7 @@ export function JobDetail() {
 
                 {job.url ? (
                   <a
-                    className="mt-5 inline-flex h-10 items-center gap-2 rounded border border-slate-300 px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+                    className="mt-5 inline-flex h-10 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97]"
                     href={job.url}
                     target="_blank"
                     rel="noreferrer"
@@ -130,23 +147,26 @@ export function JobDetail() {
                 ) : null}
               </article>
 
-              <article className="border border-slate-200 bg-white p-5">
-                <h2 className="text-base font-semibold tracking-normal">
+              {/* Description card */}
+              <article className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up" style={{ animationDelay: '100ms' }}>
+                <h2 className="font-display text-base font-semibold mb-3">
                   Description
                 </h2>
-                <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
                   {job.description || 'No description was collected.'}
                 </p>
               </article>
 
+              {/* AI panels */}
               {aiEnabled ? (
-                <section className="grid gap-5">
+                <section className="grid gap-6">
                   <AiTextPanel
                     title="Cover letter"
                     text={coverLetter}
                     loading={coverMutation.isPending}
                     error={coverMutation.error?.message}
                     onGenerate={() => coverMutation.mutate()}
+                    delay="150ms"
                   />
                   <AiTextPanel
                     title="Interview prep"
@@ -154,31 +174,33 @@ export function JobDetail() {
                     loading={prepMutation.isPending}
                     error={prepMutation.error?.message}
                     onGenerate={() => prepMutation.mutate()}
+                    delay="200ms"
                   />
                 </section>
               ) : null}
             </section>
 
+            {/* Chat sidebar */}
             {aiEnabled ? (
-              <aside className="border border-slate-200 bg-white p-5">
+              <aside className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-5 h-fit animate-fade-in-up" style={{ animationDelay: '150ms' }}>
                 <div className="mb-4 flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-teal-700" />
-                  <h2 className="text-base font-semibold tracking-normal">
+                  <MessageSquare className="h-4 w-4 text-primary" />
+                  <h2 className="font-display text-base font-semibold">
                     Job chat
                   </h2>
                 </div>
-                <div className="grid max-h-[32rem] gap-3 overflow-auto border border-slate-200 bg-slate-50 p-3">
+                <div className="grid max-h-[32rem] gap-3 overflow-auto rounded-lg border border-border/30 bg-muted/20 p-3">
                   {chatMessages.length === 0 ? (
-                    <p className="text-sm text-slate-600">
+                    <p className="text-sm text-muted-foreground">
                       Ask for application advice, gaps, or interview answers.
                     </p>
                   ) : null}
                   {chatMessages.map((item) => (
                     <div
-                      className={`rounded border p-3 text-sm leading-6 ${
+                      className={`rounded-lg p-3 text-sm leading-relaxed ${
                         item.role === 'assistant'
-                          ? 'border-teal-100 bg-white text-slate-700'
-                          : 'border-slate-200 bg-slate-900 text-white'
+                          ? 'border border-primary/20 bg-primary/5 text-foreground'
+                          : 'bg-muted text-foreground'
                       }`}
                       key={item.id}
                     >
@@ -186,7 +208,7 @@ export function JobDetail() {
                     </div>
                   ))}
                   {chatMutation.isPending ? (
-                    <div className="inline-flex items-center gap-2 text-sm text-slate-600">
+                    <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       Thinking
                     </div>
@@ -201,12 +223,13 @@ export function JobDetail() {
                   }}
                 >
                   <textarea
-                    className="min-h-28 rounded border border-slate-300 p-3 text-sm text-slate-950"
+                    className="min-h-28 rounded-lg border border-border bg-white/5 p-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50 placeholder:text-muted-foreground resize-none"
                     value={message}
                     onChange={(event) => setMessage(event.target.value)}
+                    placeholder="Ask about this role..."
                   />
                   <button
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:bg-primary/90 hover:shadow-glow-lg active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
                     type="submit"
                     disabled={chatMutation.isPending}
                   >
@@ -214,7 +237,7 @@ export function JobDetail() {
                     Send
                   </button>
                   {chatMutation.error ? (
-                    <p className="text-sm font-semibold text-red-700">
+                    <p className="text-sm text-destructive">
                       {chatMutation.error.message}
                     </p>
                   ) : null}
@@ -223,8 +246,8 @@ export function JobDetail() {
             ) : null}
           </div>
         ) : null}
-      </section>
-    </main>
+      </div>
+    </DashboardLayout>
   )
 }
 
@@ -234,22 +257,24 @@ function AiTextPanel({
   onGenerate,
   text,
   title,
+  delay = '0ms',
 }: {
   error?: string
   loading: boolean
   onGenerate: () => void
   text: string
   title: string
+  delay?: string
 }) {
   return (
-    <article className="border border-slate-200 bg-white p-5">
+    <article className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up" style={{ animationDelay: delay }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Bot className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          <h2 className="text-base font-semibold tracking-normal">{title}</h2>
+          <Bot className="h-4 w-4 text-primary" aria-hidden="true" />
+          <h2 className="font-display text-base font-semibold">{title}</h2>
         </div>
         <button
-          className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           onClick={onGenerate}
           disabled={loading}
@@ -262,10 +287,10 @@ function AiTextPanel({
           Generate
         </button>
       </div>
-      <pre className="mt-3 min-h-32 whitespace-pre-wrap rounded border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
+      <pre className="mt-3 min-h-32 whitespace-pre-wrap rounded-lg border border-border/30 bg-muted/20 p-4 text-sm leading-relaxed text-muted-foreground">
         {text || 'No AI result yet.'}
       </pre>
-      {error ? <p className="mt-2 text-sm font-semibold text-red-700">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
     </article>
   )
 }

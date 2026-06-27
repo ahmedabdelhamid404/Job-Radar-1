@@ -4,7 +4,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth'
 import { FirebaseError } from 'firebase/app'
-import { BriefcaseBusiness, KeyRound, Loader2, Mail } from 'lucide-react'
+import { KeyRound, Loader2, Mail, Radar } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
@@ -68,108 +68,126 @@ export function Login() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-10 text-slate-950">
-      <section className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-sm flex-col justify-center">
-        <div className="mb-8 flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded bg-teal-700 text-white">
-            <BriefcaseBusiness className="h-5 w-5" aria-hidden="true" />
+    <main className="noise-bg relative flex min-h-screen items-center justify-center px-6 py-10 overflow-hidden">
+      {/* Ambient background glow */}
+      <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[500px] rounded-full bg-primary/[0.06] blur-[120px]" />
+      <div className="pointer-events-none absolute bottom-0 right-0 h-[300px] w-[400px] rounded-full bg-secondary/[0.04] blur-[100px]" />
+
+      <section className="relative z-10 w-full max-w-md animate-fade-in-up">
+        {/* Brand header */}
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/15 shadow-glow">
+            <Radar className="h-7 w-7 text-primary" aria-hidden="true" />
           </div>
-          <div>
-            <h1 className="text-xl font-semibold tracking-normal">Job Radar</h1>
-            <p className="text-sm text-slate-600">
-              {mode === 'signin' ? 'Sign in to continue' : 'Create your account'}
-            </p>
-          </div>
+          <h1 className="font-display text-2xl font-bold tracking-tight">Job Radar</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {mode === 'signin' ? 'Welcome back' : 'Create your account'}
+          </p>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 rounded border border-slate-300 bg-white p-1">
+        {/* Glass card */}
+        <div className="rounded-2xl border border-border/50 bg-card/60 backdrop-blur-xl p-8 shadow-card">
+          {/* Mode toggle */}
+          <div className="mb-6 flex rounded-lg bg-muted/50 p-1">
+            <button
+              className={`flex-1 rounded-md py-2 text-sm font-medium transition-all duration-200 ${
+                mode === 'signin'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+              type="button"
+              onClick={() => {
+                setMode('signin')
+                setError('')
+              }}
+            >
+              Sign in
+            </button>
+            <button
+              className={`flex-1 rounded-md py-2 text-sm font-medium transition-all duration-200 ${
+                mode === 'signup'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+              type="button"
+              onClick={() => {
+                setMode('signup')
+                setError('')
+              }}
+            >
+              Create account
+            </button>
+          </div>
+
+          <form className="space-y-5" onSubmit={submit}>
+            <label className="block">
+              <span className="text-sm font-medium text-muted-foreground">Email</span>
+              <input
+                className="mt-2 flex h-11 w-full rounded-lg border border-border bg-white/5 px-4 text-sm text-foreground transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:border-primary/50 placeholder:text-muted-foreground"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value.trimStart())}
+                autoComplete="email"
+                placeholder="you@example.com"
+                required
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-sm font-medium text-muted-foreground">Password</span>
+              <input
+                className="mt-2 flex h-11 w-full rounded-lg border border-border bg-white/5 px-4 text-sm text-foreground transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:border-primary/50 placeholder:text-muted-foreground"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete={
+                  mode === 'signup' ? 'new-password' : 'current-password'
+                }
+                placeholder="••••••••"
+                minLength={6}
+                required
+              />
+            </label>
+
+            {error ? (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {error}
+              </div>
+            ) : null}
+
+            <button
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:bg-primary/90 hover:shadow-glow-lg active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
+              type="submit"
+              disabled={submitting}
+            >
+              {submitting ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Mail className="h-4 w-4" aria-hidden="true" />
+              )}
+              {mode === 'signup' ? 'Create account' : 'Sign in'}
+            </button>
+          </form>
+
+          <div className="relative my-6">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border/40" />
+            </div>
+            <div className="relative flex justify-center text-xs">
+              <span className="bg-card/60 px-3 text-muted-foreground">or</span>
+            </div>
+          </div>
+
           <button
-            className={`h-9 rounded text-sm font-semibold transition ${
-              mode === 'signin'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-700 hover:bg-slate-100'
-            }`}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-border bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
             type="button"
-            onClick={() => {
-              setMode('signin')
-              setError('')
-            }}
-          >
-            Sign in
-          </button>
-          <button
-            className={`h-9 rounded text-sm font-semibold transition ${
-              mode === 'signup'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-700 hover:bg-slate-100'
-            }`}
-            type="button"
-            onClick={() => {
-              setMode('signup')
-              setError('')
-            }}
-          >
-            Create account
-          </button>
-        </div>
-
-        <form className="space-y-4" onSubmit={submit}>
-          <label className="block">
-            <span className="text-sm font-medium text-slate-700">Email</span>
-            <input
-              className="mt-2 h-11 w-full rounded border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value.trimStart())}
-              autoComplete="email"
-              required
-            />
-          </label>
-
-          <label className="block">
-            <span className="text-sm font-medium text-slate-700">Password</span>
-            <input
-              className="mt-2 h-11 w-full rounded border border-slate-300 bg-white px-3 text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={
-                mode === 'signup' ? 'new-password' : 'current-password'
-              }
-              minLength={6}
-              required
-            />
-          </label>
-
-          {error ? (
-            <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </p>
-          ) : null}
-
-          <button
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-            type="submit"
+            onClick={signInWithGoogle}
             disabled={submitting}
           >
-            {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Mail className="h-4 w-4" aria-hidden="true" />
-            )}
-            {mode === 'signup' ? 'Create account' : 'Sign in'}
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            Continue with Google
           </button>
-        </form>
-
-        <button
-          className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-          type="button"
-          onClick={signInWithGoogle}
-          disabled={submitting}
-        >
-          <KeyRound className="h-4 w-4" aria-hidden="true" />
-          Google
-        </button>
+        </div>
       </section>
     </main>
   )

@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, FileText, Loader2, Upload } from 'lucide-react'
+import { FileText, Loader2, Upload } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
 import { extractCvText } from '../../lib/cvParser'
+import { DashboardLayout, PageHeader } from '../../components/DashboardLayout'
 import {
   saveCvMetadata,
   saveCvParsedText,
@@ -62,43 +62,48 @@ export function CVSettings() {
   const error = uploadMutation.error || parseMutation.error
 
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-950">
-      <section className="mx-auto max-w-5xl">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
-          <div>
-            <p className="text-sm font-semibold text-teal-700">CV</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-normal">
-              Resume profile
-            </h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Upload the CV that AI should use when helping with jobs.
-            </p>
-          </div>
-          <Link
-            className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
-            to="/"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Dashboard
-          </Link>
-        </header>
+    <DashboardLayout>
+      <div className="mx-auto max-w-4xl">
+        <PageHeader
+          title="Resume profile"
+          eyebrow="CV"
+          description="Upload the CV that AI should use when helping with jobs."
+        />
 
-        <section className="grid gap-4 border border-slate-200 bg-white p-5">
+        {/* Upload section */}
+        <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up">
+          {/* Drag-drop style zone */}
+          <div className="rounded-lg border-2 border-dashed border-border/50 bg-muted/10 p-8 text-center transition-colors hover:border-primary/30 hover:bg-muted/20 mb-5">
+            <div className="flex flex-col items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+                <FileText className="h-6 w-6 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  {selectedFile?.name || 'Choose a CV file'}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  PDF, DOCX, TXT, or MD — up to 10MB
+                </p>
+              </div>
+              <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97]">
+                Browse files
+                <input
+                  className="sr-only"
+                  type="file"
+                  accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                  onChange={(event) =>
+                    setSelectedFile(event.target.files?.[0] ?? null)
+                  }
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* Actions */}
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100">
-              <FileText className="h-4 w-4" aria-hidden="true" />
-              Choose CV
-              <input
-                className="sr-only"
-                type="file"
-                accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-                onChange={(event) =>
-                  setSelectedFile(event.target.files?.[0] ?? null)
-                }
-              />
-            </label>
             <button
-              className="inline-flex h-10 items-center gap-2 rounded bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:bg-primary/90 hover:shadow-glow-lg active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               disabled={busy || !selectedFile}
               onClick={() => uploadMutation.mutate()}
@@ -111,7 +116,7 @@ export function CVSettings() {
               Upload and parse
             </button>
             <button
-              className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               disabled={busy || !selectedFile}
               onClick={() => parseMutation.mutate()}
@@ -125,48 +130,50 @@ export function CVSettings() {
             </button>
           </div>
 
-          <div className="grid gap-1 text-sm text-slate-600">
+          {/* Status */}
+          <div className="mt-4 grid gap-1.5 text-sm text-muted-foreground">
             <p>
               Current file:{' '}
-              <span className="font-semibold text-slate-900">
+              <span className="font-medium text-foreground">
                 {cv.fileName || selectedFile?.name || 'No CV uploaded'}
               </span>
             </p>
             <p>
               Storage:{' '}
-              <span className="font-semibold text-slate-900">
+              <span className="font-medium text-foreground">
                 {cv.provider === 'cloudinary' || !cv.provider
                   ? 'Cloudinary'
                   : 'Firebase Storage'}
               </span>
             </p>
-            {message ? <p className="font-semibold text-teal-700">{message}</p> : null}
+            {message ? <p className="font-medium text-secondary">{message}</p> : null}
             {error ? (
-              <p className="font-semibold text-red-700">{error.message}</p>
+              <p className="font-medium text-destructive">{error.message}</p>
             ) : null}
           </div>
         </section>
 
-        <section className="mt-5 grid gap-5 lg:grid-cols-2">
-          <article className="border border-slate-200 bg-white p-5">
-            <h2 className="text-base font-semibold tracking-normal">
+        {/* Parsed content */}
+        <section className="mt-6 grid gap-6 lg:grid-cols-2">
+          <article className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up" style={{ animationDelay: '50ms' }}>
+            <h2 className="font-display text-base font-semibold mb-3">
               Parsed text
             </h2>
-            <pre className="mt-3 max-h-[34rem] overflow-auto whitespace-pre-wrap rounded border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
+            <pre className="max-h-[34rem] overflow-auto whitespace-pre-wrap rounded-lg border border-border/30 bg-muted/20 p-4 text-sm leading-relaxed text-muted-foreground">
               {parsedText || 'No parsed CV text yet.'}
             </pre>
           </article>
-          <article className="border border-slate-200 bg-white p-5">
-            <h2 className="text-base font-semibold tracking-normal">
+          <article className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up" style={{ animationDelay: '100ms' }}>
+            <h2 className="font-display text-base font-semibold mb-3">
               Structured data
             </h2>
-            <pre className="mt-3 max-h-[34rem] overflow-auto whitespace-pre-wrap rounded border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
+            <pre className="max-h-[34rem] overflow-auto whitespace-pre-wrap rounded-lg border border-border/30 bg-muted/20 p-4 text-sm leading-relaxed text-muted-foreground">
               {structuredPreview === '{}' ? 'No structured data yet.' : structuredPreview}
             </pre>
           </article>
         </section>
-      </section>
-    </main>
+      </div>
+    </DashboardLayout>
   )
 }
 

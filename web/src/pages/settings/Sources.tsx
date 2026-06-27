@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeft, Loader2, Save } from 'lucide-react'
+import { Loader2, Save } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
 import { defaultSources } from '../../auth/profile'
+import { DashboardLayout, PageHeader } from '../../components/DashboardLayout'
 import { saveUserSources } from '../../lib/queries'
 
 type SourceConfig = {
@@ -73,32 +73,20 @@ export function SourcesSettings() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-950">
-      <section className="mx-auto max-w-5xl">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
-          <div>
-            <p className="text-sm font-semibold text-teal-700">Sources</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-normal">
-              Job websites
-            </h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Choose which free and Apify-backed sources run for this profile.
-            </p>
-          </div>
-          <Link
-            className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
-            to="/"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Dashboard
-          </Link>
-        </header>
+    <DashboardLayout>
+      <div className="mx-auto max-w-4xl">
+        <PageHeader
+          title="Job websites"
+          eyebrow="Sources"
+          description="Choose which free and Apify-backed sources run for this profile."
+        />
 
-        <section className="grid gap-4 border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold tracking-normal">
+        {/* Free sources */}
+        <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up">
+          <h2 className="font-display text-base font-semibold mb-4">
             Free sources
           </h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-2 md:grid-cols-2">
             {freeSources.map(([id, source]) => (
               <ToggleRow
                 key={id}
@@ -110,48 +98,51 @@ export function SourcesSettings() {
           </div>
         </section>
 
-        <section className="mt-5 grid gap-4 border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold tracking-normal">
+        {/* Apify sources */}
+        <section className="mt-6 rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up" style={{ animationDelay: '50ms' }}>
+          <h2 className="font-display text-base font-semibold mb-4">
             Apify sources
           </h2>
-          {apifySources.map(([id, source]) => (
-            <article className="grid gap-3 border-t border-slate-200 pt-4" key={id}>
-              <ToggleRow
-                label={sourceLabels[id] ?? id}
-                enabled={source.enabled}
-                onChange={(enabled) => updateSource(id, { ...source, enabled })}
-              />
-              <label className="grid gap-1 text-sm font-semibold text-slate-700">
-                Actor ID
-                <input
-                  className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
-                  value={source.actorId ?? ''}
-                  onChange={(event) =>
-                    updateSource(id, { ...source, actorId: event.target.value })
-                  }
+          <div className="grid gap-5">
+            {apifySources.map(([id, source]) => (
+              <article className="grid gap-3 border-t border-border/30 pt-4 first:border-0 first:pt-0" key={id}>
+                <ToggleRow
+                  label={sourceLabels[id] ?? id}
+                  enabled={source.enabled}
+                  onChange={(enabled) => updateSource(id, { ...source, enabled })}
                 />
-              </label>
-              <label className="grid gap-1 text-sm font-semibold text-slate-700">
-                Input JSON
-                <textarea
-                  key={JSON.stringify(source.input ?? {})}
-                  className="min-h-28 rounded border border-slate-300 p-3 font-mono text-sm font-normal text-slate-950"
-                  defaultValue={JSON.stringify(source.input ?? {}, null, 2)}
-                  onBlur={(event) => updateInput(id, event.target.value)}
-                />
-              </label>
-              {inputErrors[id] ? (
-                <p className="text-sm font-semibold text-red-700">
-                  {inputErrors[id]}
-                </p>
-              ) : null}
-            </article>
-          ))}
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium text-muted-foreground">Actor ID</span>
+                  <input
+                    className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
+                    value={source.actorId ?? ''}
+                    onChange={(event) =>
+                      updateSource(id, { ...source, actorId: event.target.value })
+                    }
+                  />
+                </label>
+                <label className="grid gap-1.5 text-sm">
+                  <span className="font-medium text-muted-foreground">Input JSON</span>
+                  <textarea
+                    key={JSON.stringify(source.input ?? {})}
+                    className="min-h-28 rounded-lg border border-border bg-white/5 p-3 font-mono text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50 resize-none"
+                    defaultValue={JSON.stringify(source.input ?? {}, null, 2)}
+                    onBlur={(event) => updateInput(id, event.target.value)}
+                  />
+                </label>
+                {inputErrors[id] ? (
+                  <p className="text-sm font-medium text-destructive">
+                    {inputErrors[id]}
+                  </p>
+                ) : null}
+              </article>
+            ))}
+          </div>
         </section>
 
-        <div className="mt-5 flex items-center gap-3">
+        <div className="mt-6 flex items-center gap-3 animate-fade-in-up" style={{ animationDelay: '100ms' }}>
           <button
-            className="inline-flex h-10 items-center gap-2 rounded bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:bg-primary/90 hover:shadow-glow-lg active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
             type="button"
             onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending || hasErrors(inputErrors)}
@@ -164,16 +155,16 @@ export function SourcesSettings() {
             Save sources
           </button>
           {saveMutation.isSuccess ? (
-            <p className="text-sm font-semibold text-teal-700">Sources saved.</p>
+            <p className="text-sm font-medium text-secondary">Sources saved.</p>
           ) : null}
           {saveMutation.error ? (
-            <p className="text-sm font-semibold text-red-700">
+            <p className="text-sm font-medium text-destructive">
               {saveMutation.error.message}
             </p>
           ) : null}
         </div>
-      </section>
-    </main>
+      </div>
+    </DashboardLayout>
   )
 }
 
@@ -187,14 +178,18 @@ function ToggleRow({
   onChange: (enabled: boolean) => void
 }) {
   return (
-    <label className="flex min-h-12 items-center justify-between gap-4 rounded border border-slate-200 px-3 text-sm font-semibold text-slate-800">
+    <label className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-muted/20 px-4 py-3 text-sm font-medium text-foreground cursor-pointer transition-colors hover:bg-muted/30">
       <span>{label}</span>
-      <input
-        className="h-5 w-5 accent-teal-700"
-        type="checkbox"
-        checked={enabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
+      <div className="relative">
+        <input
+          className="sr-only peer"
+          type="checkbox"
+          checked={enabled}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <div className="h-6 w-11 rounded-full bg-muted transition-colors peer-checked:bg-primary" />
+        <div className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-foreground shadow-sm transition-transform peer-checked:translate-x-5" />
+      </div>
     </label>
   )
 }

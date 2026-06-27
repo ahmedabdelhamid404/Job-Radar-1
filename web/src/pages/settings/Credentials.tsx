@@ -1,6 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
-  ArrowLeft,
   Clock,
   ExternalLink,
   Loader2,
@@ -8,9 +7,9 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
 import { defaultAi, defaultAlerts } from '../../auth/profile'
+import { DashboardLayout, PageHeader } from '../../components/DashboardLayout'
 import {
   getSecrets,
   saveAlertAndAiSettings,
@@ -98,195 +97,207 @@ export function CredentialsSettings() {
   })
 
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-950">
-      <section className="mx-auto max-w-4xl">
-        <SettingsHeader
-          eyebrow="Credentials"
+    <DashboardLayout>
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
           title="Account keys"
+          eyebrow="Credentials"
           description="Store your own Apify and AI provider keys for this Firebase user."
         />
 
-        <div className="grid gap-4 border border-slate-200 bg-white p-5">
-          {secretsQuery.isLoading ? (
-            <div className="grid min-h-24 place-items-center text-sm text-slate-600">
-              Loading
-            </div>
-          ) : null}
+        <div className="grid gap-6">
+          {/* API Keys */}
+          <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 grid gap-5 animate-fade-in-up">
+            {secretsQuery.isLoading ? (
+              <div className="grid min-h-24 place-items-center">
+                <div className="flex items-center gap-3 text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-sm">Loading...</span>
+                </div>
+              </div>
+            ) : null}
 
-          <label className="grid gap-1 text-sm font-semibold text-slate-700">
-            Apify token
-            <input
-              className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
-              type="password"
-              autoComplete="off"
-              value={form.apifyToken}
-              onChange={(event) =>
-                setForm({ ...form, apifyToken: event.target.value })
-              }
-            />
-          </label>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
-              Bynara API key
+            <label className="grid gap-1.5 text-sm">
+              <span className="font-medium text-muted-foreground">Apify token</span>
               <input
-                className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
+                className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
                 type="password"
                 autoComplete="off"
-                value={form.bynaraKey}
+                value={form.apifyToken}
                 onChange={(event) =>
-                  setForm({ ...form, bynaraKey: event.target.value })
+                  setForm({ ...form, apifyToken: event.target.value })
                 }
               />
             </label>
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
-              Bynara base URL
-              <input
-                className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
-                type="url"
-                value={form.bynaraBaseUrl}
-                onChange={(event) =>
-                  setForm({ ...form, bynaraBaseUrl: event.target.value })
-                }
-              />
-            </label>
-          </div>
 
-          <div className="grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
-              Telegram bot token
-              <input
-                className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
-                type="password"
-                autoComplete="off"
-                value={form.telegramBotToken}
-                onChange={(event) =>
-                  setForm({ ...form, telegramBotToken: event.target.value })
-                }
-              />
-            </label>
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
-              Telegram chat ID
-              <input
-                className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
-                type="text"
-                value={alerts.telegram.chatId}
-                onChange={(event) =>
-                  setAlerts({
-                    ...alerts,
-                    telegram: {
-                      ...alerts.telegram,
-                      chatId: event.target.value,
-                    },
-                  })
-                }
-              />
-            </label>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <label className="flex min-h-10 items-center gap-3 text-sm font-semibold text-slate-700">
-              <input
-                className="h-5 w-5 accent-teal-700"
-                type="checkbox"
-                checked={alerts.telegram.enabled}
-                onChange={(event) =>
-                  setAlerts({
-                    ...alerts,
-                    telegram: {
-                      ...alerts.telegram,
-                      enabled: event.target.checked,
-                    },
-                  })
-                }
-              />
-              Telegram alerts enabled
-            </label>
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
-              Timezone
-              <input
-                className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
-                type="text"
-                value={timezone}
-                onChange={(event) => setTimezone(event.target.value)}
-                onBlur={() => {
-                  if (profile?.timezone !== timezone && user) {
-                    void saveAlertAndAiSettings(user.uid, alerts, ai, timezone)
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium text-muted-foreground">Bynara API key</span>
+                <input
+                  className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
+                  type="password"
+                  autoComplete="off"
+                  value={form.bynaraKey}
+                  onChange={(event) =>
+                    setForm({ ...form, bynaraKey: event.target.value })
                   }
-                }}
-              />
-            </label>
-          </div>
-
-          <div className="grid gap-3 rounded border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-              <Clock className="h-4 w-4" aria-hidden="true" />
-              Telegram send hours
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium text-muted-foreground">Bynara base URL</span>
+                <input
+                  className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
+                  type="url"
+                  value={form.bynaraBaseUrl}
+                  onChange={(event) =>
+                    setForm({ ...form, bynaraBaseUrl: event.target.value })
+                  }
+                />
+              </label>
             </div>
-            <div className="grid grid-cols-6 gap-2 sm:grid-cols-8 md:grid-cols-12">
-              {Array.from({ length: 24 }, (_, hour) => (
-                <label
-                  className="flex h-9 items-center justify-center rounded border border-slate-300 bg-white text-sm font-semibold text-slate-700"
-                  key={hour}
-                >
-                  <input
-                    className="sr-only"
-                    type="checkbox"
-                    checked={alerts.telegram.sendHours.includes(hour)}
-                    onChange={() =>
-                      setAlerts({
-                        ...alerts,
-                        telegram: {
-                          ...alerts.telegram,
-                          sendHours: toggleHour(alerts.telegram.sendHours, hour),
-                        },
-                      })
+          </section>
+
+          {/* Telegram */}
+          <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 grid gap-5 animate-fade-in-up" style={{ animationDelay: '50ms' }}>
+            <h2 className="font-display text-base font-semibold">Telegram & Notifications</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium text-muted-foreground">Telegram bot token</span>
+                <input
+                  className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
+                  type="password"
+                  autoComplete="off"
+                  value={form.telegramBotToken}
+                  onChange={(event) =>
+                    setForm({ ...form, telegramBotToken: event.target.value })
+                  }
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium text-muted-foreground">Telegram chat ID</span>
+                <input
+                  className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
+                  type="text"
+                  value={alerts.telegram.chatId}
+                  onChange={(event) =>
+                    setAlerts({
+                      ...alerts,
+                      telegram: {
+                        ...alerts.telegram,
+                        chatId: event.target.value,
+                      },
+                    })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="flex items-center gap-3 text-sm font-medium text-muted-foreground cursor-pointer">
+                <input
+                  className="h-4 w-4 rounded border-border accent-primary"
+                  type="checkbox"
+                  checked={alerts.telegram.enabled}
+                  onChange={(event) =>
+                    setAlerts({
+                      ...alerts,
+                      telegram: {
+                        ...alerts.telegram,
+                        enabled: event.target.checked,
+                      },
+                    })
+                  }
+                />
+                Telegram alerts enabled
+              </label>
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium text-muted-foreground">Timezone</span>
+                <input
+                  className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
+                  type="text"
+                  value={timezone}
+                  onChange={(event) => setTimezone(event.target.value)}
+                  onBlur={() => {
+                    if (profile?.timezone !== timezone && user) {
+                      void saveAlertAndAiSettings(user.uid, alerts, ai, timezone)
                     }
-                  />
-                  <span
-                    className={
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* Hour grid */}
+            <div className="rounded-lg border border-border/40 bg-muted/20 p-4 grid gap-3">
+              <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+                Telegram send hours
+              </div>
+              <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 md:grid-cols-12">
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <label
+                    className={`grid h-9 place-items-center rounded-md text-xs font-semibold cursor-pointer transition-all duration-200 ${
                       alerts.telegram.sendHours.includes(hour)
-                        ? 'text-teal-700'
-                        : ''
-                    }
+                        ? 'bg-primary/20 text-primary border border-primary/40'
+                        : 'bg-muted/30 text-muted-foreground border border-transparent hover:bg-muted/50'
+                    }`}
+                    key={hour}
                   >
+                    <input
+                      className="sr-only"
+                      type="checkbox"
+                      checked={alerts.telegram.sendHours.includes(hour)}
+                      onChange={() =>
+                        setAlerts({
+                          ...alerts,
+                          telegram: {
+                            ...alerts.telegram,
+                            sendHours: toggleHour(alerts.telegram.sendHours, hour),
+                          },
+                        })
+                      }
+                    />
                     {hour}
-                  </span>
-                </label>
-              ))}
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div className="grid gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
-            <label className="flex min-h-10 items-center gap-3 text-sm font-semibold text-slate-700">
-              <input
-                className="h-5 w-5 accent-teal-700"
-                type="checkbox"
-                checked={ai.enabled}
-                onChange={(event) =>
-                  setAi({ ...ai, enabled: event.target.checked })
-                }
-              />
-              AI help enabled
-            </label>
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
-              AI model
-              <select
-                className="h-10 rounded border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950"
-                value={ai.model}
-                onChange={(event) => setAi({ ...ai, model: event.target.value })}
-              >
-                <option value="mimo-v2.5-free">mimo-v2.5-free</option>
-                <option value="mimo-v2.5-pro-free">mimo-v2.5-pro-free</option>
-                <option value="mistral-large">mistral-large</option>
-                <option value="mistral-medium-3-5">mistral-medium-3-5</option>
-              </select>
-            </label>
-          </div>
+          {/* AI Settings */}
+          <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 grid gap-5 animate-fade-in-up" style={{ animationDelay: '100ms' }}>
+            <h2 className="font-display text-base font-semibold">AI Configuration</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="flex items-center gap-3 text-sm font-medium text-muted-foreground cursor-pointer">
+                <input
+                  className="h-4 w-4 rounded border-border accent-primary"
+                  type="checkbox"
+                  checked={ai.enabled}
+                  onChange={(event) =>
+                    setAi({ ...ai, enabled: event.target.checked })
+                  }
+                />
+                AI help enabled
+              </label>
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium text-muted-foreground">AI model</span>
+                <select
+                  className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40"
+                  value={ai.model}
+                  onChange={(event) => setAi({ ...ai, model: event.target.value })}
+                >
+                  <option value="mimo-v2.5-free">mimo-v2.5-free</option>
+                  <option value="mimo-v2.5-pro-free">mimo-v2.5-pro-free</option>
+                  <option value="mistral-large">mistral-large</option>
+                  <option value="mistral-medium-3-5">mistral-medium-3-5</option>
+                </select>
+              </label>
+            </div>
+          </section>
 
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Actions */}
+          <div className="flex flex-wrap items-center gap-3 animate-fade-in-up" style={{ animationDelay: '150ms' }}>
             <button
-              className="inline-flex h-10 items-center gap-2 rounded bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:bg-primary/90 hover:shadow-glow-lg active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               onClick={() => saveMutation.mutate()}
               disabled={saveMutation.isPending}
@@ -299,7 +310,7 @@ export function CredentialsSettings() {
               Save
             </button>
             <button
-              className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               onClick={() => validateMutation.mutate()}
               disabled={validateMutation.isPending}
@@ -312,7 +323,7 @@ export function CredentialsSettings() {
               Check setup
             </button>
             <a
-              className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97]"
               href={telegramWorkflowUrl}
               target="_blank"
               rel="noreferrer"
@@ -327,11 +338,12 @@ export function CredentialsSettings() {
             </a>
           </div>
 
+          {/* Feedback messages */}
           {saveMessage ? (
-            <p className="text-sm font-semibold text-teal-700">{saveMessage}</p>
+            <p className="text-sm font-medium text-secondary">{saveMessage}</p>
           ) : null}
           {saveMutation.error ? (
-            <p className="text-sm font-semibold text-red-700">
+            <p className="text-sm font-medium text-destructive">
               {saveMutation.error.message}
             </p>
           ) : null}
@@ -339,18 +351,18 @@ export function CredentialsSettings() {
             <ValidationResult result={validateMutation.data} />
           ) : null}
           {validateMutation.error ? (
-            <p className="text-sm font-semibold text-red-700">
+            <p className="text-sm font-medium text-destructive">
               {validateMutation.error.message}
             </p>
           ) : null}
           {telegramMessage ? (
-            <p className="text-sm font-semibold text-teal-700">
+            <p className="text-sm font-medium text-secondary">
               {telegramMessage}
             </p>
           ) : null}
         </div>
-      </section>
-    </main>
+      </div>
+    </DashboardLayout>
   )
 }
 
@@ -392,7 +404,7 @@ function ValidationResult({
   }
 }) {
   return (
-    <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
+    <div className="rounded-lg border border-border/40 bg-muted/20 p-4 grid gap-2 text-sm">
       <StatusLine label="Apify" value={result.apify} error={result.errors?.apify} />
       <StatusLine
         label="Bynara"
@@ -416,35 +428,11 @@ function StatusLine({
     return null
   }
   return (
-    <p className={value ? 'text-teal-700' : 'text-red-700'}>
-      {label}: {value ? 'connected' : error || 'not connected'}
-    </p>
-  )
-}
-
-function SettingsHeader({
-  description,
-  eyebrow,
-  title,
-}: {
-  description: string
-  eyebrow: string
-  title: string
-}) {
-  return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
-      <div>
-        <p className="text-sm font-semibold text-teal-700">{eyebrow}</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-normal">{title}</h1>
-        <p className="mt-2 text-sm text-slate-600">{description}</p>
-      </div>
-      <Link
-        className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
-        to="/"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Dashboard
-      </Link>
-    </header>
+    <div className="flex items-center gap-2">
+      <div className={`h-2 w-2 rounded-full ${value ? 'bg-secondary' : 'bg-destructive'}`} />
+      <span className={value ? 'text-secondary' : 'text-destructive'}>
+        {label}: {value ? 'connected' : error || 'not connected'}
+      </span>
+    </div>
   )
 }

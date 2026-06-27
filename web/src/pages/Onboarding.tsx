@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Loader2,
   LogOut,
+  Radar,
   Save,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -126,20 +127,27 @@ export function Onboarding() {
   const activeStep = steps[stepIndex]
 
   return (
-    <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-950">
-      <section className="mx-auto max-w-5xl">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+    <main className="noise-bg min-h-screen px-6 py-8 relative">
+      <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 h-[400px] w-[600px] rounded-full bg-primary/[0.04] blur-[120px]" />
+
+      <section className="mx-auto max-w-4xl relative z-10">
+        <header className="mb-8 flex flex-wrap items-end justify-between gap-4 animate-fade-in-up">
           <div>
-            <div className="flex items-center gap-3 text-teal-700">
-              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-              <span className="text-sm font-semibold">Profile created</span>
+            <div className="flex items-center gap-3 mb-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15">
+                <Radar className="h-5 w-5 text-primary" />
+              </div>
+              <span className="text-sm font-medium text-primary">Setup</span>
             </div>
-            <h1 className="mt-3 text-3xl font-semibold tracking-normal">
-              Onboarding
+            <h1 className="font-display text-2xl font-bold lg:text-3xl">
+              Welcome to Job Radar
             </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Let's set up your profile in a few steps.
+            </p>
           </div>
           <button
-            className="inline-flex h-10 w-fit items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-white/10 hover:text-foreground active:scale-[0.97]"
             type="button"
             onClick={signOutUser}
           >
@@ -148,64 +156,107 @@ export function Onboarding() {
           </button>
         </header>
 
-        <nav className="mb-5 grid gap-2 sm:grid-cols-4" aria-label="Onboarding">
-          {steps.map((step, index) => (
-            <button
-              className={`h-10 rounded border text-sm font-semibold ${
-                index === stepIndex
-                  ? 'border-teal-700 bg-teal-700 text-white'
-                  : 'border-slate-300 bg-white text-slate-700'
-              }`}
-              key={step}
-              type="button"
-              onClick={() => setStepIndex(index)}
-            >
-              {index + 1}. {step}
-            </button>
-          ))}
+        {/* Step progress */}
+        <nav className="mb-8 animate-fade-in-up" style={{ animationDelay: '50ms' }} aria-label="Onboarding">
+          <div className="flex items-center gap-1">
+            {steps.map((step, index) => (
+              <button
+                key={step}
+                type="button"
+                onClick={() => setStepIndex(index)}
+                className="flex-1 group"
+              >
+                <div className="flex items-center gap-3 mb-2">
+                  <div
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200 ${
+                      index < stepIndex
+                        ? 'bg-secondary text-secondary-foreground'
+                        : index === stepIndex
+                          ? 'bg-primary text-primary-foreground shadow-glow'
+                          : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {index < stepIndex ? (
+                      <CheckCircle2 className="h-4 w-4" />
+                    ) : (
+                      index + 1
+                    )}
+                  </div>
+                  <span className={`text-sm font-medium hidden sm:block ${index === stepIndex ? 'text-foreground' : 'text-muted-foreground'}`}>
+                    {step}
+                  </span>
+                </div>
+                <div
+                  className={`h-1 rounded-full transition-all duration-300 ${
+                    index < stepIndex
+                      ? 'bg-secondary'
+                      : index === stepIndex
+                        ? 'bg-primary'
+                        : 'bg-muted/50'
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
         </nav>
 
-        {activeStep === 'Profile' ? (
-          <ProfileForm
-            form={profileForm}
-            timezone={timezone}
-            onFormChange={setProfileForm}
-            onTimezoneChange={setTimezone}
-          />
-        ) : null}
+        {/* Step content */}
+        <div className="animate-fade-in-up" style={{ animationDelay: '100ms' }}>
+          {activeStep === 'Profile' ? (
+            <ProfileForm
+              form={profileForm}
+              timezone={timezone}
+              onFormChange={setProfileForm}
+              onTimezoneChange={setTimezone}
+            />
+          ) : null}
 
-        {activeStep === 'Credentials' ? (
-          <CredentialsStep
-            ai={ai}
-            alerts={alerts}
-            secrets={secrets}
-            setAi={setAi}
-            setAlerts={setAlerts}
-            setSecrets={setSecrets}
-          />
-        ) : null}
+          {activeStep === 'Credentials' ? (
+            <CredentialsStep
+              ai={ai}
+              alerts={alerts}
+              secrets={secrets}
+              setAi={setAi}
+              setAlerts={setAlerts}
+              setSecrets={setSecrets}
+            />
+          ) : null}
 
-        {activeStep === 'Sources' ? (
-          <SourcesStep sources={sources} setSources={setSources} />
-        ) : null}
+          {activeStep === 'Sources' ? (
+            <SourcesStep sources={sources} setSources={setSources} />
+          ) : null}
 
-        {activeStep === 'Finish' ? (
-          <section className="grid gap-4 border border-slate-200 bg-white p-5">
-            <h2 className="text-xl font-semibold tracking-normal">
-              Ready to start
-            </h2>
-            <div className="grid gap-2 text-sm text-slate-600">
-              <p>Headline: {profileForm.headline || 'Not set'}</p>
-              <p>Enabled sources: {enabledSources}</p>
-              <p>Telegram hours: {alerts.telegram.sendHours.join(', ') || 'None'}</p>
-              <p>AI model: {ai.enabled ? ai.model : 'Disabled'}</p>
-            </div>
-          </section>
-        ) : null}
+          {activeStep === 'Finish' ? (
+            <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6">
+              <h2 className="font-display text-xl font-semibold mb-4">
+                Ready to start
+              </h2>
+              <div className="grid gap-3 text-sm text-muted-foreground">
+                <div className="flex items-center justify-between rounded-lg bg-muted/30 px-4 py-3">
+                  <span>Headline</span>
+                  <span className="font-medium text-foreground">{profileForm.headline || 'Not set'}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-muted/30 px-4 py-3">
+                  <span>Enabled sources</span>
+                  <span className="font-medium text-foreground">{enabledSources}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-muted/30 px-4 py-3">
+                  <span>Telegram hours</span>
+                  <span className="font-medium text-foreground">{alerts.telegram.sendHours.join(', ') || 'None'}</span>
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-muted/30 px-4 py-3">
+                  <span>AI model</span>
+                  <span className="font-medium text-foreground">{ai.enabled ? ai.model : 'Disabled'}</span>
+                </div>
+              </div>
+            </section>
+          ) : null}
+        </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        {/* Navigation */}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <button
-            className="inline-flex h-10 items-center gap-2 rounded border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40"
             type="button"
             disabled={stepIndex === 0}
             onClick={() => setStepIndex((current) => Math.max(0, current - 1))}
@@ -216,7 +267,7 @@ export function Onboarding() {
 
           {stepIndex < steps.length - 1 ? (
             <button
-              className="inline-flex h-10 items-center gap-2 rounded bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:bg-primary/90 hover:shadow-glow-lg active:scale-[0.97]"
               type="button"
               onClick={() =>
                 setStepIndex((current) =>
@@ -229,7 +280,7 @@ export function Onboarding() {
             </button>
           ) : (
             <button
-              className="inline-flex h-10 items-center gap-2 rounded bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:bg-primary/90 hover:shadow-glow-lg active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               onClick={() => finishMutation.mutate()}
               disabled={finishMutation.isPending}
@@ -245,9 +296,9 @@ export function Onboarding() {
         </div>
 
         {finishMutation.error ? (
-          <p className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {finishMutation.error.message}
-          </p>
+          </div>
         ) : null}
       </section>
     </main>
@@ -270,7 +321,7 @@ function CredentialsStep({
   setSecrets: (secrets: SecretSettings) => void
 }) {
   return (
-    <section className="grid gap-5 border border-slate-200 bg-white p-5">
+    <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 grid gap-5">
       <div className="grid gap-4 md:grid-cols-2">
         <SecretInput
           label="Apify token"
@@ -282,10 +333,10 @@ function CredentialsStep({
           value={secrets.bynaraKey}
           onChange={(bynaraKey) => setSecrets({ ...secrets, bynaraKey })}
         />
-        <label className="grid gap-1 text-sm font-semibold text-slate-700">
-          Bynara base URL
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium text-muted-foreground">Bynara base URL</span>
           <input
-            className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
+            className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
             value={secrets.bynaraBaseUrl}
             onChange={(event) =>
               setSecrets({ ...secrets, bynaraBaseUrl: event.target.value })
@@ -299,10 +350,10 @@ function CredentialsStep({
             setSecrets({ ...secrets, telegramBotToken })
           }
         />
-        <label className="grid gap-1 text-sm font-semibold text-slate-700">
-          Telegram chat ID
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium text-muted-foreground">Telegram chat ID</span>
           <input
-            className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
+            className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
             value={alerts.telegram.chatId}
             onChange={(event) =>
               setAlerts({
@@ -315,10 +366,10 @@ function CredentialsStep({
             }
           />
         </label>
-        <label className="grid gap-1 text-sm font-semibold text-slate-700">
-          AI model
+        <label className="grid gap-1.5 text-sm">
+          <span className="font-medium text-muted-foreground">AI model</span>
           <select
-            className="h-10 rounded border border-slate-300 bg-white px-3 text-sm font-normal text-slate-950"
+            className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40"
             value={ai.model}
             onChange={(event) => setAi({ ...ai, model: event.target.value })}
           >
@@ -330,10 +381,11 @@ function CredentialsStep({
         </label>
       </div>
 
-      <div className="grid gap-3 rounded border border-slate-200 bg-slate-50 p-3">
-        <label className="flex min-h-10 items-center gap-3 text-sm font-semibold text-slate-700">
+      {/* Telegram hours */}
+      <div className="rounded-lg border border-border/40 bg-muted/20 p-4 grid gap-3">
+        <label className="flex items-center gap-3 text-sm font-medium text-muted-foreground cursor-pointer">
           <input
-            className="h-5 w-5 accent-teal-700"
+            className="h-4 w-4 rounded border-border accent-primary"
             type="checkbox"
             checked={alerts.telegram.enabled}
             onChange={(event) =>
@@ -348,7 +400,7 @@ function CredentialsStep({
           />
           Telegram alerts enabled
         </label>
-        <div className="grid grid-cols-6 gap-2 sm:grid-cols-8 md:grid-cols-12">
+        <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 md:grid-cols-12">
           {Array.from({ length: 24 }, (_, hour) => (
             <HourToggle
               checked={alerts.telegram.sendHours.includes(hour)}
@@ -368,9 +420,9 @@ function CredentialsStep({
         </div>
       </div>
 
-      <label className="flex min-h-10 items-center gap-3 text-sm font-semibold text-slate-700">
+      <label className="flex items-center gap-3 text-sm font-medium text-muted-foreground cursor-pointer">
         <input
-          className="h-5 w-5 accent-teal-700"
+          className="h-4 w-4 rounded border-border accent-primary"
           type="checkbox"
           checked={ai.enabled}
           onChange={(event) => setAi({ ...ai, enabled: event.target.checked })}
@@ -389,24 +441,28 @@ function SourcesStep({
   sources: Record<string, SourceConfig>
 }) {
   return (
-    <section className="grid gap-4 border border-slate-200 bg-white p-5">
+    <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 grid gap-3">
       {Object.entries(sources).map(([id, source]) => (
         <label
-          className="flex min-h-12 items-center justify-between gap-4 rounded border border-slate-200 px-3 text-sm font-semibold text-slate-800"
+          className="flex items-center justify-between gap-4 rounded-lg border border-border/40 bg-muted/20 px-4 py-3 text-sm font-medium text-foreground cursor-pointer transition-colors hover:bg-muted/30"
           key={id}
         >
           <span>{sourceLabel(id)}</span>
-          <input
-            className="h-5 w-5 accent-teal-700"
-            type="checkbox"
-            checked={source.enabled}
-            onChange={(event) =>
-              setSources({
-                ...sources,
-                [id]: { ...source, enabled: event.target.checked },
-              })
-            }
-          />
+          <div className="relative">
+            <input
+              className="sr-only peer"
+              type="checkbox"
+              checked={source.enabled}
+              onChange={(event) =>
+                setSources({
+                  ...sources,
+                  [id]: { ...source, enabled: event.target.checked },
+                })
+              }
+            />
+            <div className="h-6 w-11 rounded-full bg-muted transition-colors peer-checked:bg-primary" />
+            <div className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-foreground shadow-sm transition-transform peer-checked:translate-x-5" />
+          </div>
         </label>
       ))}
     </section>
@@ -423,10 +479,10 @@ function SecretInput({
   value: string
 }) {
   return (
-    <label className="grid gap-1 text-sm font-semibold text-slate-700">
-      {label}
+    <label className="grid gap-1.5 text-sm">
+      <span className="font-medium text-muted-foreground">{label}</span>
       <input
-        className="h-10 rounded border border-slate-300 px-3 text-sm font-normal text-slate-950"
+        className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
         type="password"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -445,14 +501,20 @@ function HourToggle({
   onChange: () => void
 }) {
   return (
-    <label className="grid h-9 place-items-center rounded border border-slate-300 bg-white text-sm font-semibold text-slate-700">
+    <label
+      className={`grid h-9 place-items-center rounded-md text-xs font-semibold cursor-pointer transition-all duration-200 ${
+        checked
+          ? 'bg-primary/20 text-primary border border-primary/40'
+          : 'bg-muted/30 text-muted-foreground border border-transparent hover:bg-muted/50'
+      }`}
+    >
       <input
         className="sr-only"
         type="checkbox"
         checked={checked}
         onChange={onChange}
       />
-      <span className={checked ? 'text-teal-700' : ''}>{hour}</span>
+      {hour}
     </label>
   )
 }
