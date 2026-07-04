@@ -121,42 +121,50 @@ export const defaultAi: AiSettings = {
 
 export const DEFAULT_APIFY_ACTORS = {
   linkedin: 'curious_coder/linkedin-jobs-scraper',
+  linkedinPosts: 'harvestapi/linkedin-post-search',
   indeed: 'borderline/indeed-scraper',
   wuzzuf: 'blackfalcondata/wuzzuf-scraper',
   bayt: 'blackfalcondata/bayt-scraper',
 } as const
 
+// no static keyword/location — the profile provides them; input keeps tuning only
 export const defaultSources = {
+  linkedin: {
+    enabled: true,
+    kind: 'apify',
+    actorId: DEFAULT_APIFY_ACTORS.linkedin,
+    input: { rows: 50 },
+  },
+  linkedinPosts: {
+    enabled: true,
+    kind: 'apify',
+    actorId: DEFAULT_APIFY_ACTORS.linkedinPosts,
+    input: { rows: 50 },
+  },
+  wuzzuf: {
+    enabled: true,
+    kind: 'apify',
+    actorId: DEFAULT_APIFY_ACTORS.wuzzuf,
+    input: { rows: 50 },
+  },
+  indeed: {
+    enabled: true,
+    kind: 'apify',
+    actorId: DEFAULT_APIFY_ACTORS.indeed,
+    input: { rows: 50 },
+  },
+  bayt: {
+    enabled: false,
+    kind: 'apify',
+    actorId: DEFAULT_APIFY_ACTORS.bayt,
+    input: { rows: 50 },
+  },
   remoteok: { enabled: true },
   remotive: { enabled: true },
   arbeitnow: { enabled: true },
   jobicy: { enabled: true },
   weworkremotely: { enabled: true },
   himalayas: { enabled: true },
-  linkedin: {
-    enabled: false,
-    kind: 'apify',
-    actorId: DEFAULT_APIFY_ACTORS.linkedin,
-    input: { keyword: 'angular', location: 'Egypt', rows: 50 },
-  },
-  indeed: {
-    enabled: false,
-    kind: 'apify',
-    actorId: DEFAULT_APIFY_ACTORS.indeed,
-    input: { keyword: 'angular', location: 'Egypt', country: 'eg', rows: 50 },
-  },
-  wuzzuf: {
-    enabled: false,
-    kind: 'apify',
-    actorId: DEFAULT_APIFY_ACTORS.wuzzuf,
-    input: { keyword: 'angular', rows: 50 },
-  },
-  bayt: {
-    enabled: false,
-    kind: 'apify',
-    actorId: DEFAULT_APIFY_ACTORS.bayt,
-    input: { keyword: 'angular', location: 'Egypt', rows: 50 },
-  },
 }
 
 export async function ensureUserProfile(user: User) {

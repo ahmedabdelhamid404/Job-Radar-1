@@ -653,6 +653,7 @@ function sourceLabel(id: string) {
     weworkremotely: 'We Work Remotely',
     himalayas: 'Himalayas',
     linkedin: 'LinkedIn',
+    linkedinPosts: 'LinkedIn Posts',
     indeed: 'Indeed',
     wuzzuf: 'Wuzzuf',
     bayt: 'Bayt',

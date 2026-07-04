@@ -81,28 +81,15 @@ export function SourcesSettings() {
           description="Choose which free and Apify-backed sources run for this profile."
         />
 
-        {/* Free sources */}
-        <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up">
-          <h2 className="font-display text-base font-semibold mb-4">
-            Free sources
-          </h2>
-          <div className="grid gap-2 md:grid-cols-2">
-            {freeSources.map(([id, source]) => (
-              <ToggleRow
-                key={id}
-                label={sourceLabels[id] ?? id}
-                enabled={source.enabled}
-                onChange={(enabled) => updateSource(id, { ...source, enabled })}
-              />
-            ))}
-          </div>
-        </section>
-
         {/* Apify sources */}
-        <section className="mt-6 rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up" style={{ animationDelay: '50ms' }}>
-          <h2 className="font-display text-base font-semibold mb-4">
-            Apify sources
+        <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up">
+          <h2 className="font-display text-base font-semibold mb-1">
+            Primary sources
           </h2>
+          <p className="mb-4 text-xs text-muted-foreground">
+            Apify-backed scrapers driven by your profile — search queries and
+            target countries come from it on every scan.
+          </p>
           <div className="grid gap-5">
             {apifySources.map(([id, source]) => (
               <article className="grid gap-3 border-t border-border/30 pt-4 first:border-0 first:pt-0" key={id}>
@@ -136,6 +123,26 @@ export function SourcesSettings() {
                   </p>
                 ) : null}
               </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Free feeds */}
+        <section className="mt-6 rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 animate-fade-in-up" style={{ animationDelay: '50ms' }}>
+          <h2 className="font-display text-base font-semibold mb-1">
+            Extra remote boards
+          </h2>
+          <p className="mb-4 text-xs text-muted-foreground">
+            Not wired into the browser scan yet — kept for a future server mode.
+          </p>
+          <div className="grid gap-2 md:grid-cols-2">
+            {freeSources.map(([id, source]) => (
+              <ToggleRow
+                key={id}
+                label={sourceLabels[id] ?? id}
+                enabled={source.enabled}
+                onChange={(enabled) => updateSource(id, { ...source, enabled })}
+              />
             ))}
           </div>
         </section>
