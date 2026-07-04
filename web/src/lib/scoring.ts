@@ -80,6 +80,91 @@ const OTHER_STACK = [
   'java',
 ]
 
+const GENERIC_QUERY_WORDS = new Set([
+  'senior',
+  'junior',
+  'lead',
+  'staff',
+  'principal',
+  'mid',
+  'remote',
+  'developer',
+  'engineer',
+  'specialist',
+  'job',
+  'jobs',
+  'the',
+  'and',
+  'for',
+  'with',
+])
+
+// significant words from search queries, e.g. 'angular developer' -> ['angular']
+export function queryTerms(queries: string[]) {
+  const terms = new Set<string>()
+  for (const query of queries) {
+    for (const word of query.toLowerCase().split(/[^a-z0-9#+.؀-ۿ-]+/)) {
+      if (word.length >= 3 && !GENERIC_QUERY_WORDS.has(word)) {
+        terms.add(word)
+      }
+    }
+  }
+  return [...terms]
+}
+
+const HIRING_WORDS = [
+  'hiring',
+  "we're looking",
+  'we are looking',
+  'looking for',
+  'looking to hire',
+  'vacancy',
+  'vacancies',
+  'open position',
+  'open role',
+  'job opening',
+  'job opportunity',
+  'join our team',
+  'apply now',
+  'send your cv',
+  'send cv',
+  'send your resume',
+  'وظيفة',
+  'وظائف',
+  'مطلوب',
+  'فرصة عمل',
+  'نبحث عن',
+  'نوظف',
+]
+
+const SEEKER_NOISE = [
+  'open to work',
+  'any leads',
+  'looking for a new opportunity',
+  'seeking a new opportunity',
+  'how to stand out',
+  'resume tips',
+  'linkedin tips',
+  'career coaching',
+  'i help candidates',
+  'i help engineers',
+  'land your dream',
+]
+
+// light port of the legacy relevant_post: hiring intent + a profile term, minus job-seeker noise
+export function relevantPost(job: RawJob, queries: string[]) {
+  const lower = `${job.title} ${job.description}`.toLowerCase()
+  if (!HIRING_WORDS.some((word) => lower.includes(word))) {
+    return false
+  }
+  if (SEEKER_NOISE.some((word) => lower.includes(word))) {
+    return false
+  }
+  const terms = queryTerms(queries)
+  const needles = terms.length ? terms : queries.map((query) => query.toLowerCase())
+  return needles.some((needle) => lower.includes(needle))
+}
+
 export function relevant(job: RawJob, user: UserDocument) {
   const title = job.title.toLowerCase()
   const tags = job.tags.join(' ').toLowerCase()

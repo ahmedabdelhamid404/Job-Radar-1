@@ -1,7 +1,9 @@
-import { defaultSources } from '../auth/profile'
+import { defaultSources, normalizeProfile } from '../auth/profile'
+import { buildActorRuns, searchQueriesOf } from './actorInputs'
 import {
   finishScanRun,
   getSecrets,
+  getUserDocument,
   insertNewJobs,
   startScanRun,
   type Job,
@@ -11,6 +13,7 @@ import {
   fresh,
   passesWorkstyle,
   relevant,
+  relevantPost,
   type RawJob,
   type UserDocument,
 } from './scoring'
@@ -31,21 +34,26 @@ type ClientScanResult = {
 
 const DEFAULT_ACTORS: Record<string, string> = {
   linkedin: 'curious_coder/linkedin-jobs-scraper',
+  linkedinPosts: 'harvestapi/linkedin-post-search',
   indeed: 'borderline/indeed-scraper',
   wuzzuf: 'blackfalcondata/wuzzuf-scraper',
   bayt: 'blackfalcondata/bayt-scraper',
 }
 
-export async function runClientScan(
-  uid: string,
-  userDoc: UserDocument & { sources?: Record<string, SourceConfig> },
-): Promise<ClientScanResult> {
+export async function runClientScan(uid: string): Promise<ClientScanResult> {
   const runId = await startScanRun(uid, 'manual')
   const sourceCounts: Record<string, number> = {}
   const sourceErrors: Record<string, string> = {}
   let rawJobs: RawJob[] = []
 
   try {
+    // always read the fresh doc so profile edits apply to the very next scan
+    const userDoc = (await getUserDocument(uid)) as UserDocument & {
+      sources?: Record<string, SourceConfig>
+    }
+    const profile = normalizeProfile(userDoc.profile)
+    const queries = searchQueriesOf(profile)
+
     const secrets = await getSecrets(uid)
     const token = secrets.apifyToken.trim()
     if (!token) {
@@ -66,14 +74,22 @@ export async function runClientScan(
 
     for (const [sourceId, source] of apifySources) {
       try {
-        const rows = await runActor(
-          token,
-          source.actorId || DEFAULT_ACTORS[sourceId],
-          buildActorInput(userDoc, source),
-        )
-        const mapped = await Promise.all(
-          rows.map((row) => mapGeneric(row, sourceId)),
-        )
+        const actorId = source.actorId || DEFAULT_ACTORS[sourceId]
+        if (!actorId) {
+          throw new Error('Apify actor ID is missing.')
+        }
+        let mapped: RawJob[] = []
+        for (const runInput of buildActorRuns(sourceId, actorId, source.input, profile)) {
+          const rows = await runActor(token, actorId, runInput)
+          const batch =
+            sourceId === 'linkedinPosts'
+              ? await mapPosts(rows, queries)
+              : await Promise.all(rows.map((row) => mapGeneric(row, sourceId)))
+          mapped = mapped.concat(batch)
+        }
+        if (sourceId === 'linkedinPosts') {
+          mapped = mapped.filter((job) => relevantPost(job, queries))
+        }
         sourceCounts[sourceId] = mapped.length
         rawJobs = rawJobs.concat(mapped)
       } catch (error) {
@@ -87,7 +103,8 @@ export async function runClientScan(
     const jobs = dedupe(rawJobs)
       .filter((job) => relevant(job, userDoc))
       .filter((job) => fresh(job, userDoc))
-      .filter((job) => passesWorkstyle(job, userDoc))
+      // posts are leads without a structured location — workstyle gating would drop them all
+      .filter((job) => job.source === 'linkedinPosts' || passesWorkstyle(job, userDoc))
       .map((job) => enrich(job, userDoc) as Job)
       .sort((a, b) => b.score - a.score)
 
@@ -160,17 +177,57 @@ async function readApifyJson(response: Response) {
   return data
 }
 
-function buildActorInput(userDoc: UserDocument, source: SourceConfig) {
-  const input = { ...(source.input ?? {}) }
-  const queries = userDoc.profile?.searchQueries ?? ['angular']
-  const firstQuery = String(queries[0] || 'angular')
-  if (!('query' in input) && !('keyword' in input) && !('keywords' in input) && !('search' in input)) {
-    input.keyword = firstQuery
+const ROLE_LINE =
+  /(developer|engineer|designer|manager|analyst|accountant|specialist|consultant|architect|scientist|administrator|writer|teacher|مطور|مهندس|محاسب)/i
+
+async function mapPosts(rows: Array<Record<string, unknown>>, queries: string[]) {
+  const mapped = await Promise.all(rows.map((row) => mapLinkedinPost(row, queries)))
+  return mapped.filter((job): job is RawJob => job !== null)
+}
+
+async function mapLinkedinPost(
+  item: Record<string, unknown>,
+  queries: string[],
+): Promise<RawJob | null> {
+  if (item.error) {
+    return null
   }
-  if (!('rows' in input)) {
-    input.rows = 50
+  const content = String(item.content ?? '').trim()
+  if (!content) {
+    return null
   }
-  return input
+  const author =
+    item.author && typeof item.author === 'object'
+      ? (item.author as Record<string, unknown>)
+      : {}
+  const company = String(author.name ?? author.publicIdentifier ?? 'LinkedIn member')
+  const postedAt = item.postedAt
+  const posted = epoch(
+    postedAt && typeof postedAt === 'object'
+      ? (postedAt as Record<string, unknown>).date
+      : postedAt,
+  )
+  const url = pickText(item, 'linkedinUrl', 'shareLinkedinUrl', 'url')
+  const roleLine = content
+    .split('\n')
+    .map((line) => line.trim())
+    .find((line) => ROLE_LINE.test(line))
+  const title = (roleLine || String(item.query ?? '') || queries[0] || 'Hiring post')
+    .slice(0, 120)
+    .trim()
+  return {
+    id: await makeJobId('linkedinPosts', title, company, url),
+    title,
+    company,
+    // poster headline — carries their region for scoring/CV pick
+    location: String(author.info ?? ''),
+    url,
+    description: content,
+    source: 'linkedinPosts',
+    remote: '',
+    tags: item.query ? [String(item.query)] : [],
+    posted,
+  }
 }
 
 async function mapGeneric(item: Record<string, unknown>, source: string): Promise<RawJob> {

@@ -271,6 +271,11 @@ export function useJobChat(uid: string | undefined, jobId: string | undefined) {
   })
 }
 
+export async function getUserDocument(uid: string): Promise<DocumentData> {
+  const snapshot = await getDoc(doc(db, 'users', uid))
+  return snapshot.data() ?? {}
+}
+
 export async function updateJobStatus(
   uid: string,
   jobId: string,

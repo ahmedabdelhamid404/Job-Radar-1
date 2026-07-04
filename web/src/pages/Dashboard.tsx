@@ -13,7 +13,6 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { DashboardLayout, PageHeader } from '../components/DashboardLayout'
 import { runClientScan } from '../lib/clientScan'
-import type { UserDocument } from '../lib/scoring'
 import {
   JOB_STATUSES,
   updateJobStatus,
@@ -34,7 +33,7 @@ const statusLabels: Record<JobStatus, string> = {
 const EMPTY_JOBS: Job[] = []
 
 export function Dashboard() {
-  const { profile, user } = useAuth()
+  const { user } = useAuth()
   const [activeStatus, setActiveStatus] = useState<JobStatus>('new')
   const [marketFilter, setMarketFilter] = useState('all')
   const [sourceFilter, setSourceFilter] = useState('all')
@@ -44,10 +43,10 @@ export function Dashboard() {
 
   const scanMutation = useMutation({
     mutationFn: () => {
-      if (!user || !profile) {
+      if (!user) {
         throw new Error('Missing user profile.')
       }
-      return runClientScan(user.uid, profile as UserDocument)
+      return runClientScan(user.uid)
     },
   })
 
