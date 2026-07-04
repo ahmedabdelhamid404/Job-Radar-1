@@ -16,65 +16,90 @@ export type UserProfile = {
 }
 
 export const defaultProfile: ProfileSettings = {
-  headline: 'Senior Angular / Front-end Engineer',
+  headline: '',
   summaryNotes: '',
-  skills: [
-    'Angular',
-    'TypeScript',
-    'RxJS',
-    'NgRx',
-    'Signals',
-    'Signal Store',
-    'Nx',
-    'Micro Frontend',
-    'SSR',
-    'Hydration',
-    'SCSS',
-    'Sass',
-    'Tailwind',
-    'Bootstrap',
-    'Angular Material',
-    'CDK',
-    'Reactive Forms',
-    'REST',
-    'JavaScript',
-    'HTML',
-    'CSS',
-    'esbuild',
-  ],
+  skills: [],
   seniority: 'senior',
-  mustHaveAny: ['angular'],
-  excludeTerms: ['intern', 'internship', 'trainee', 'graduate', 'apprentice'],
-  excludeStacks: [
-    '.net',
-    'asp.net',
-    'dotnet',
-    'full stack',
-    'fullstack',
-    'full-stack',
-    'backend',
-    'back end',
-    'back-end',
-  ],
+  mustHaveAny: [],
+  excludeTerms: [],
+  excludeStacks: [],
   workStyle: {
     remote: true,
-    hybridEgypt: true,
+    hybrid: true,
     onsite: false,
-    relocation: false,
   },
-  markets: {
-    remoteIntl: true,
-    gulf: true,
-    egypt: true,
-  },
-  searchQueries: [
-    'angular',
-    'angular developer',
-    'frontend engineer',
-    'front end developer',
-    'senior frontend',
-  ],
+  targetCountries: ['Egypt'],
+  searchQueries: [],
   maxAgeDays: 7,
+}
+
+// upgrades old Firestore docs in memory; saving the Profile form persists the new shape
+export function normalizeProfile(
+  raw?: Record<string, unknown> | null,
+): ProfileSettings {
+  const source = raw ?? {}
+  const workStyle = asRecord(source.workStyle)
+  const hybrid =
+    typeof workStyle.hybrid === 'boolean'
+      ? workStyle.hybrid
+      : typeof workStyle.hybridEgypt === 'boolean'
+        ? workStyle.hybridEgypt
+        : defaultProfile.workStyle.hybrid
+
+  const targetCountries = stringList(source.targetCountries)
+  if (targetCountries.length === 0) {
+    targetCountries.push('Egypt')
+  }
+  if (
+    workStyle.hybridEgypt === true &&
+    !targetCountries.some((country) => country.toLowerCase() === 'egypt')
+  ) {
+    targetCountries.push('Egypt')
+  }
+
+  return {
+    headline: asString(source.headline),
+    summaryNotes: asString(source.summaryNotes),
+    skills: stringList(source.skills),
+    seniority: asString(source.seniority) || defaultProfile.seniority,
+    mustHaveAny: stringList(source.mustHaveAny),
+    excludeTerms: stringList(source.excludeTerms),
+    excludeStacks: stringList(source.excludeStacks),
+    workStyle: {
+      remote: workStyle.remote !== false,
+      hybrid,
+      onsite: workStyle.onsite === true,
+    },
+    targetCountries,
+    searchQueries: stringList(source.searchQueries),
+    maxAgeDays: clampMaxAge(source.maxAgeDays),
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+}
+
+function asString(value: unknown) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function stringList(value: unknown) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+function clampMaxAge(value: unknown) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return defaultProfile.maxAgeDays
+  }
+  return Math.min(60, Math.round(parsed))
 }
 
 export const defaultAlerts: AlertSettings = {

@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Loader2, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
-import { defaultProfile } from '../../auth/profile'
+import { defaultProfile, normalizeProfile } from '../../auth/profile'
 import { DashboardLayout, PageHeader } from '../../components/DashboardLayout'
 import {
   saveProfileSettings,
@@ -15,18 +15,7 @@ export function ProfileSettings() {
   const [timezone, setTimezone] = useState('Africa/Cairo')
 
   useEffect(() => {
-    setForm({
-      ...defaultProfile,
-      ...(profile?.profile ?? {}),
-      workStyle: {
-        ...defaultProfile.workStyle,
-        ...(profile?.profile?.workStyle ?? {}),
-      },
-      markets: {
-        ...defaultProfile.markets,
-        ...(profile?.profile?.markets ?? {}),
-      },
-    })
+    setForm(normalizeProfile(profile?.profile))
     setTimezone(profile?.timezone ?? 'Africa/Cairo')
   }, [profile])
 
@@ -200,9 +189,8 @@ export function ProfileForm({
             title="Work style"
             values={[
               ['remote', 'Remote', form.workStyle.remote],
-              ['hybridEgypt', 'Hybrid Egypt', form.workStyle.hybridEgypt],
+              ['hybrid', 'Hybrid', form.workStyle.hybrid],
               ['onsite', 'On-site', form.workStyle.onsite],
-              ['relocation', 'Relocation', form.workStyle.relocation],
             ]}
             onChange={(key, enabled) =>
               onFormChange({
@@ -211,20 +199,18 @@ export function ProfileForm({
               })
             }
           />
-          <CheckboxGroup
-            title="Markets"
-            values={[
-              ['remoteIntl', 'Remote international', form.markets.remoteIntl],
-              ['gulf', 'Gulf', form.markets.gulf],
-              ['egypt', 'Egypt', form.markets.egypt],
-            ]}
-            onChange={(key, enabled) =>
-              onFormChange({
-                ...form,
-                markets: { ...form.markets, [key]: enabled },
-              })
-            }
-          />
+          <div className="grid gap-1.5">
+            <ListField
+              label="Target countries"
+              value={form.targetCountries}
+              onChange={(targetCountries) =>
+                onFormChange({ ...form, targetCountries })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Scans search these countries. Hybrid and on-site jobs must be in one of them.
+            </p>
+          </div>
         </div>
       </div>
     </section>

@@ -70,6 +70,12 @@ export type CloudinaryCvMetadata = {
   bytes?: number
 }
 
+export type WorkStyle = {
+  remote: boolean
+  hybrid: boolean
+  onsite: boolean
+}
+
 export type ProfileSettings = {
   headline: string
   summaryNotes: string
@@ -78,17 +84,8 @@ export type ProfileSettings = {
   mustHaveAny: string[]
   excludeTerms: string[]
   excludeStacks: string[]
-  workStyle: {
-    remote: boolean
-    hybridEgypt: boolean
-    onsite: boolean
-    relocation: boolean
-  }
-  markets: {
-    remoteIntl: boolean
-    gulf: boolean
-    egypt: boolean
-  }
+  workStyle: WorkStyle
+  targetCountries: string[]
   searchQueries: string[]
   maxAgeDays: number
 }
@@ -501,15 +498,12 @@ function normalizeProfileSettings(profile: ProfileSettings): ProfileSettings {
     excludeStacks: normalizeStringList(profile.excludeStacks),
     workStyle: {
       remote: Boolean(profile.workStyle.remote),
-      hybridEgypt: Boolean(profile.workStyle.hybridEgypt),
+      hybrid: Boolean(profile.workStyle.hybrid),
       onsite: Boolean(profile.workStyle.onsite),
-      relocation: Boolean(profile.workStyle.relocation),
     },
-    markets: {
-      remoteIntl: Boolean(profile.markets.remoteIntl),
-      gulf: Boolean(profile.markets.gulf),
-      egypt: Boolean(profile.markets.egypt),
-    },
+    targetCountries: normalizeStringList(profile.targetCountries).length
+      ? normalizeStringList(profile.targetCountries)
+      : ['Egypt'],
     searchQueries: normalizeStringList(profile.searchQueries),
     maxAgeDays: Math.max(1, Math.min(60, Number(profile.maxAgeDays) || 7)),
   }

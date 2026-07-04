@@ -16,6 +16,7 @@ import {
   defaultAlerts,
   defaultProfile,
   defaultSources,
+  normalizeProfile,
 } from '../auth/profile'
 import {
   completeOnboarding,
@@ -63,18 +64,7 @@ export function Onboarding() {
   )
 
   useEffect(() => {
-    setProfileForm({
-      ...defaultProfile,
-      ...(profile?.profile ?? {}),
-      workStyle: {
-        ...defaultProfile.workStyle,
-        ...(profile?.profile?.workStyle ?? {}),
-      },
-      markets: {
-        ...defaultProfile.markets,
-        ...(profile?.profile?.markets ?? {}),
-      },
-    })
+    setProfileForm(normalizeProfile(profile?.profile))
     setTimezone(profile?.timezone ?? 'Africa/Cairo')
     setAlerts({
       telegram: {
