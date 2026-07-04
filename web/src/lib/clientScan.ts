@@ -90,6 +90,8 @@ export async function runClientScan(uid: string): Promise<ClientScanResult> {
         if (sourceId === 'linkedinPosts') {
           mapped = mapped.filter((job) => relevantPost(job, queries))
         }
+        // drops actor sentinel rows, e.g. wuzzuf's no_results record
+        mapped = mapped.filter((job) => job.title)
         sourceCounts[sourceId] = mapped.length
         rawJobs = rawJobs.concat(mapped)
       } catch (error) {
