@@ -23,6 +23,8 @@ const emptySecrets: SecretSettings = {
   apifyToken: '',
   bynaraKey: '',
   bynaraBaseUrl: 'https://router.bynara.id/v1',
+  aiBaseUrl: '',
+  aiApiKey: '',
   telegramBotToken: '',
   smtp: {
     host: '',
@@ -151,6 +153,35 @@ export function CredentialsSettings() {
                   value={form.bynaraBaseUrl}
                   onChange={(event) =>
                     setForm({ ...form, bynaraBaseUrl: event.target.value })
+                  }
+                />
+              </label>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium text-muted-foreground">
+                  AI base URL (CV extraction, OpenAI-compatible)
+                </span>
+                <input
+                  className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
+                  type="url"
+                  placeholder="https://api.example.com/v1"
+                  value={form.aiBaseUrl}
+                  onChange={(event) =>
+                    setForm({ ...form, aiBaseUrl: event.target.value })
+                  }
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm">
+                <span className="font-medium text-muted-foreground">AI API key</span>
+                <input
+                  className="h-10 rounded-lg border border-border bg-white/5 px-3 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary/50"
+                  type="password"
+                  autoComplete="off"
+                  value={form.aiApiKey}
+                  onChange={(event) =>
+                    setForm({ ...form, aiApiKey: event.target.value })
                   }
                 />
               </label>

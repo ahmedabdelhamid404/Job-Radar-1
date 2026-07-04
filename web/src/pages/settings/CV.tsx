@@ -1,10 +1,19 @@
 import { useMutation } from '@tanstack/react-query'
-import { FileText, Loader2, Upload } from 'lucide-react'
+import { FileText, Loader2, ScanSearch, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
+import { normalizeProfile } from '../../auth/profile'
 import { extractCvText } from '../../lib/cvParser'
+import {
+  extractCvProfile,
+  mergeExtraction,
+  type CvExtraction,
+} from '../../lib/cvExtract'
+import { CvExtractReview } from '../../components/CvExtractReview'
 import { DashboardLayout, PageHeader } from '../../components/DashboardLayout'
 import {
+  applyCvExtraction,
+  getSecrets,
   saveCvMetadata,
   saveCvParsedText,
   type CloudinaryCvMetadata,
@@ -16,11 +25,31 @@ export function CVSettings() {
   const { profile, user } = useAuth()
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [message, setMessage] = useState('')
+  const [extraction, setExtraction] = useState<CvExtraction | null>(null)
+  const [method, setMethod] = useState<'ai' | 'deterministic'>('deterministic')
 
   const cv = profile?.cv ?? {}
   const parsedText = String(cv.parsedText ?? '')
   const structured = cv.structured ?? {}
   const structuredPreview = JSON.stringify(structured, null, 2)
+
+  async function detect(text: string) {
+    if (!user) {
+      return
+    }
+    const secrets = await getSecrets(user.uid)
+    const ai =
+      secrets.aiBaseUrl && secrets.aiApiKey
+        ? {
+            baseUrl: secrets.aiBaseUrl,
+            apiKey: secrets.aiApiKey,
+            model: String(profile?.ai?.model ?? 'mimo-v2.5-pro-free'),
+          }
+        : null
+    const result = await extractCvProfile(text, ai)
+    setExtraction(result.extraction)
+    setMethod(result.method)
+  }
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
@@ -41,6 +70,7 @@ export function CVSettings() {
         cloudinary,
         parsedTextResult,
       )
+      await detect(parsedTextResult)
       setMessage(`CV parsed: ${parsedTextResult.length} characters extracted.`)
       return { chars: parsedTextResult.length }
     },
@@ -53,13 +83,39 @@ export function CVSettings() {
       }
       const parsedTextResult = await extractCvText(selectedFile)
       await saveCvParsedText(user.uid, parsedTextResult)
+      await detect(parsedTextResult)
       setMessage(`CV parsed: ${parsedTextResult.length} characters extracted.`)
       return { chars: parsedTextResult.length }
     },
   })
 
-  const busy = uploadMutation.isPending || parseMutation.isPending
-  const error = uploadMutation.error || parseMutation.error
+  const detectMutation = useMutation({
+    mutationFn: async () => {
+      if (!parsedText) {
+        throw new Error('Parse a CV first.')
+      }
+      await detect(parsedText)
+    },
+  })
+
+  const applyMutation = useMutation({
+    mutationFn: async () => {
+      if (!user || !extraction) {
+        throw new Error('Nothing detected to apply yet.')
+      }
+      const merged = mergeExtraction(normalizeProfile(profile?.profile), extraction)
+      await applyCvExtraction(user.uid, merged, { ...extraction, method })
+      setMessage('Applied to your profile — the next scan uses it.')
+    },
+  })
+
+  const busy =
+    uploadMutation.isPending || parseMutation.isPending || detectMutation.isPending
+  const error =
+    uploadMutation.error ||
+    parseMutation.error ||
+    detectMutation.error ||
+    applyMutation.error
 
   return (
     <DashboardLayout>
@@ -128,6 +184,19 @@ export function CVSettings() {
               )}
               Re-parse
             </button>
+            <button
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
+              type="button"
+              disabled={busy || !parsedText}
+              onClick={() => detectMutation.mutate()}
+            >
+              {detectMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <ScanSearch className="h-4 w-4" aria-hidden="true" />
+              )}
+              Detect profile
+            </button>
           </div>
 
           {/* Status */}
@@ -152,6 +221,18 @@ export function CVSettings() {
             ) : null}
           </div>
         </section>
+
+        {extraction ? (
+          <div className="mt-6">
+            <CvExtractReview
+              applying={applyMutation.isPending}
+              extraction={extraction}
+              method={method}
+              onApply={() => applyMutation.mutate()}
+              onChange={setExtraction}
+            />
+          </div>
+        ) : null}
 
         {/* Parsed content */}
         <section className="mt-6 grid gap-6 lg:grid-cols-2">

@@ -1,8 +1,10 @@
 import { useMutation } from '@tanstack/react-query'
+import type { User } from 'firebase/auth'
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  FileText,
   Loader2,
   LogOut,
   Radar,
@@ -18,8 +20,17 @@ import {
   defaultSources,
   normalizeProfile,
 } from '../auth/profile'
+import { CvExtractReview } from '../components/CvExtractReview'
 import {
+  extractCvProfile,
+  mergeExtraction,
+  type CvExtraction,
+} from '../lib/cvExtract'
+import { extractCvText } from '../lib/cvParser'
+import {
+  applyCvExtraction,
   completeOnboarding,
+  saveCvParsedText,
   saveSecrets,
   type AiSettings,
   type AlertSettings,
@@ -39,6 +50,8 @@ const emptySecrets: SecretSettings = {
   apifyToken: '',
   bynaraKey: '',
   bynaraBaseUrl: 'https://router.bynara.id/v1',
+  aiBaseUrl: '',
+  aiApiKey: '',
   telegramBotToken: '',
   smtp: {
     host: '',
@@ -48,7 +61,7 @@ const emptySecrets: SecretSettings = {
   },
 }
 
-const steps = ['Profile', 'Credentials', 'Sources', 'Finish'] as const
+const steps = ['CV', 'Profile', 'Credentials', 'Sources', 'Finish'] as const
 
 export function Onboarding() {
   const { profile, signOutUser, user } = useAuth()
@@ -192,6 +205,14 @@ export function Onboarding() {
 
         {/* Step content */}
         <div className="animate-fade-in-up" style={{ animationDelay: '100ms' }}>
+          {activeStep === 'CV' ? (
+            <CvStep
+              profileForm={profileForm}
+              setProfileForm={setProfileForm}
+              user={user}
+            />
+          ) : null}
+
           {activeStep === 'Profile' ? (
             <ProfileForm
               form={profileForm}
@@ -292,6 +313,113 @@ export function Onboarding() {
         ) : null}
       </section>
     </main>
+  )
+}
+
+function CvStep({
+  profileForm,
+  setProfileForm,
+  user,
+}: {
+  profileForm: ProfileSettings
+  setProfileForm: (profile: ProfileSettings) => void
+  user: User | null
+}) {
+  const [file, setFile] = useState<File | null>(null)
+  const [extraction, setExtraction] = useState<CvExtraction | null>(null)
+  const [applied, setApplied] = useState(false)
+
+  const parseMutation = useMutation({
+    mutationFn: async () => {
+      if (!file) {
+        throw new Error('Choose a CV file first.')
+      }
+      const text = await extractCvText(file)
+      if (user) {
+        await saveCvParsedText(user.uid, text)
+      }
+      const result = await extractCvProfile(text)
+      setExtraction(result.extraction)
+      setApplied(false)
+    },
+  })
+
+  const applyMutation = useMutation({
+    mutationFn: async () => {
+      if (!extraction) {
+        throw new Error('Parse your CV first.')
+      }
+      const merged = mergeExtraction(profileForm, extraction)
+      setProfileForm(merged)
+      if (user) {
+        await applyCvExtraction(user.uid, merged, {
+          ...extraction,
+          method: 'deterministic',
+        })
+      }
+      setApplied(true)
+    },
+  })
+
+  const error = parseMutation.error || applyMutation.error
+
+  return (
+    <div className="grid gap-6">
+      <section className="rounded-xl border border-border/50 bg-card/60 backdrop-blur-sm p-6 grid gap-4">
+        <div>
+          <h2 className="font-display text-xl font-semibold">
+            Start from your CV
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Upload it and we prefill your search profile — or skip and fill the
+            next step by hand.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border/60 bg-white/5 px-4 text-sm font-medium text-foreground transition-all duration-200 hover:bg-white/10 active:scale-[0.97]">
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            {file?.name || 'Choose a CV file'}
+            <input
+              className="sr-only"
+              type="file"
+              accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            />
+          </label>
+          <button
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-glow transition-all duration-200 hover:bg-primary/90 hover:shadow-glow-lg active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60"
+            type="button"
+            disabled={!file || parseMutation.isPending}
+            onClick={() => parseMutation.mutate()}
+          >
+            {parseMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <FileText className="h-4 w-4" aria-hidden="true" />
+            )}
+            Parse CV
+          </button>
+          {applied ? (
+            <p className="text-sm font-medium text-secondary">
+              Applied — review it on the next step.
+            </p>
+          ) : null}
+        </div>
+        {error ? (
+          <p className="text-sm font-medium text-destructive">{error.message}</p>
+        ) : null}
+      </section>
+
+      {extraction ? (
+        <CvExtractReview
+          applying={applyMutation.isPending}
+          extraction={extraction}
+          method="deterministic"
+          onApply={() => applyMutation.mutate()}
+          onChange={setExtraction}
+        />
+      ) : null}
+    </div>
   )
 }
 

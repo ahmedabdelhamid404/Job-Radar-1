@@ -348,6 +348,8 @@ export type SecretSettings = {
   apifyToken: string
   bynaraKey: string
   bynaraBaseUrl: string
+  aiBaseUrl: string
+  aiApiKey: string
   telegramBotToken: string
   smtp: {
     host: string
@@ -366,6 +368,8 @@ export async function getSecrets(uid: string): Promise<SecretSettings> {
     apifyToken: data.apifyToken ?? '',
     bynaraKey: data.bynaraKey ?? '',
     bynaraBaseUrl: data.bynaraBaseUrl ?? 'https://router.bynara.id/v1',
+    aiBaseUrl: data.aiBaseUrl ?? '',
+    aiApiKey: data.aiApiKey ?? '',
     telegramBotToken: data.telegramBotToken ?? '',
     smtp: {
       host: smtp.host ?? '',
@@ -528,6 +532,19 @@ export async function saveCvParsedText(uid: string, parsedText: string) {
   await updateDoc(doc(db, 'users', uid), {
     'cv.parsedText': parsedText,
     'cv.parsedAt': serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  })
+}
+
+// user-confirmed merge of a CV extraction: profile + cv.structured in one write
+export async function applyCvExtraction(
+  uid: string,
+  profile: ProfileSettings,
+  structured: Record<string, unknown>,
+) {
+  await updateDoc(doc(db, 'users', uid), {
+    profile: normalizeProfileSettings(profile),
+    'cv.structured': structured,
     updatedAt: serverTimestamp(),
   })
 }
