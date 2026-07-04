@@ -1,4 +1,5 @@
-import type { Job } from './queries'
+import { normalizeProfile } from '../auth/profile'
+import type { Job, ProfileSettings } from './queries'
 
 export type RawJob = {
   id: string
@@ -14,20 +15,7 @@ export type RawJob = {
 }
 
 export type UserDocument = {
-  profile?: {
-    skills?: string[]
-    mustHaveAny?: string[]
-    excludeTerms?: string[]
-    excludeStacks?: string[]
-    searchQueries?: string[]
-    maxAgeDays?: number
-    workStyle?: {
-      remote?: boolean
-      hybridEgypt?: boolean
-      onsite?: boolean
-      relocation?: boolean
-    }
-  }
+  profile?: Record<string, unknown>
 }
 
 const GULF = [
@@ -59,26 +47,25 @@ const REMOTE_WORDS = [
 ]
 const SENIOR = ['senior', 'lead', 'principal', 'staff', 'sr.']
 const JUNIOR = ['junior', 'intern', 'trainee', 'graduate', 'apprentice']
-const FE = ['frontend', 'front-end', 'front end']
-const OTHER_STACK = [
-  'react',
-  'vue',
-  'svelte',
-  'node',
-  'nodejs',
-  'node.js',
-  'next.js',
-  'nextjs',
-  'nuxt',
-  'python',
-  'php',
-  'ruby',
-  'golang',
-  'django',
-  'rails',
-  '.net',
-  'java',
-]
+
+const COUNTRY_KEYWORDS: Record<string, string[]> = {
+  egypt: EGYPT,
+  'saudi arabia': ['saudi', 'ksa', 'riyadh', 'jeddah', 'dammam'],
+  saudi: ['saudi', 'ksa', 'riyadh', 'jeddah', 'dammam'],
+  ksa: ['saudi', 'ksa', 'riyadh', 'jeddah', 'dammam'],
+  uae: ['uae', 'u.a.e', 'united arab', 'dubai', 'abu dhabi', 'sharjah'],
+  'united arab emirates': ['uae', 'u.a.e', 'united arab', 'dubai', 'abu dhabi', 'sharjah'],
+  qatar: ['qatar', 'doha'],
+  kuwait: ['kuwait'],
+  bahrain: ['bahrain', 'manama'],
+  oman: ['oman', 'muscat'],
+  usa: ['united states', 'usa', 'u.s.'],
+  'united states': ['united states', 'usa', 'u.s.'],
+  uk: ['united kingdom', 'uk', 'london', 'england'],
+  'united kingdom': ['united kingdom', 'uk', 'london', 'england'],
+  germany: ['germany', 'berlin', 'munich'],
+  canada: ['canada', 'toronto', 'vancouver'],
+}
 
 const GENERIC_QUERY_WORDS = new Set([
   'senior',
@@ -110,6 +97,26 @@ export function queryTerms(queries: string[]) {
     }
   }
   return [...terms]
+}
+
+function queryWords(queries: string[]) {
+  const words = new Set<string>()
+  for (const query of queries) {
+    for (const word of query.toLowerCase().split(/[^a-z0-9#+.؀-ۿ-]+/)) {
+      if (word.length >= 3) {
+        words.add(word)
+      }
+    }
+  }
+  return [...words]
+}
+
+// mustHaveAny -> searchQueries terms -> accept-all (score sorts)
+function mustHaveTerms(profile: ProfileSettings) {
+  if (profile.mustHaveAny.length) {
+    return profile.mustHaveAny.map((term) => term.toLowerCase())
+  }
+  return queryTerms(profile.searchQueries)
 }
 
 const HIRING_WORDS = [
@@ -166,25 +173,24 @@ export function relevantPost(job: RawJob, queries: string[]) {
 }
 
 export function relevant(job: RawJob, user: UserDocument) {
+  const profile = normalizeProfile(user.profile)
   const title = job.title.toLowerCase()
   const tags = job.tags.join(' ').toLowerCase()
   const description = job.description.toLowerCase()
-  const profile = user.profile ?? {}
 
-  if ((profile.excludeTerms ?? []).some((term) => title.includes(term))) {
+  if (profile.excludeTerms.some((term) => title.includes(term.toLowerCase()))) {
     return false
   }
-  if (isBackendPrimary(title, user)) {
+  if (profile.excludeStacks.some((stack) => title.includes(stack.toLowerCase()))) {
     return false
   }
 
-  const mustHave = profile.mustHaveAny?.length ? profile.mustHaveAny : ['angular']
-  if (mustHave.some((term) => title.includes(term) || tags.includes(term))) {
+  const mustHave = mustHaveTerms(profile)
+  if (mustHave.length === 0) {
     return true
   }
-  return (
-    mustHave.some((term) => description.includes(term)) &&
-    FE.some((word) => title.includes(word))
+  return mustHave.some(
+    (term) => title.includes(term) || tags.includes(term) || description.includes(term),
   )
 }
 
@@ -192,16 +198,32 @@ export function fresh(job: RawJob, user: UserDocument) {
   if (!job.posted) {
     return true
   }
-  const maxAgeDays = Number(user.profile?.maxAgeDays ?? 7)
+  const maxAgeDays = normalizeProfile(user.profile).maxAgeDays
   return job.posted >= Date.now() / 1000 - maxAgeDays * 86400
 }
 
 export function passesWorkstyle(job: RawJob, user: UserDocument) {
-  const workStyle = user.profile?.workStyle ?? {}
+  const { workStyle, targetCountries } = normalizeProfile(user.profile)
   if (isRemote(job) && workStyle.remote) {
     return true
   }
-  return Boolean(isHybrid(job) && workStyle.hybridEgypt && region(job) === 'egypt')
+  const inTarget = locationMatchesTargets(job.location, targetCountries)
+  if (isHybrid(job) && workStyle.hybrid && inTarget) {
+    return true
+  }
+  return Boolean(workStyle.onsite && inTarget)
+}
+
+function locationMatchesTargets(location: string, targets: string[]) {
+  const loc = location.toLowerCase().trim()
+  if (!loc) {
+    return false
+  }
+  return targets.some((target) => {
+    const key = target.trim().toLowerCase()
+    const keywords = COUNTRY_KEYWORDS[key] ?? [key]
+    return keywords.some((word) => loc.includes(word))
+  })
 }
 
 export function enrich(job: RawJob, user: UserDocument): Omit<Job, 'id'> & {
@@ -228,6 +250,7 @@ export function enrich(job: RawJob, user: UserDocument): Omit<Job, 'id'> & {
 }
 
 function scoreJob(job: RawJob, user: UserDocument) {
+  const profile = normalizeProfile(user.profile)
   const text = textOf(job)
   const title = job.title.toLowerCase()
   let total = 0
@@ -235,16 +258,16 @@ function scoreJob(job: RawJob, user: UserDocument) {
   const scoreBreakdown = {
     skillHits: matched,
     skillPoints: 0,
-    angularTitleBonus: 0,
-    angularBodyBonus: 0,
-    cleanAngularTitleBonus: 0,
-    frontendTitleBonus: 0,
+    primaryTitleBonus: 0,
+    primaryBodyBonus: 0,
+    cleanTitleBonus: 0,
+    queryTitleBonus: 0,
     seniorityBonus: 0,
-    juniorPenalty: 0,
+    seniorityPenalty: 0,
     remoteBonus: 0,
   }
 
-  for (const skill of user.profile?.skills ?? []) {
+  for (const skill of profile.skills) {
     if (text.includes(skill.toLowerCase())) {
       matched.push(skill)
       total += 6
@@ -252,33 +275,45 @@ function scoreJob(job: RawJob, user: UserDocument) {
     }
   }
 
-  if (title.includes('angular')) {
+  const primary = mustHaveTerms(profile)
+  const primaryInTitle = primary.some((term) => title.includes(term))
+  if (primaryInTitle) {
     total += 25
-    scoreBreakdown.angularTitleBonus = 25
-  } else if (text.includes('angular')) {
+    scoreBreakdown.primaryTitleBonus = 25
+  } else if (primary.some((term) => text.includes(term))) {
     total += 10
-    scoreBreakdown.angularBodyBonus = 10
+    scoreBreakdown.primaryBodyBonus = 10
   }
 
-  if (title.includes('angular') && !OTHER_STACK.some((stack) => title.includes(stack))) {
+  if (
+    primaryInTitle &&
+    !profile.excludeStacks.some((stack) => title.includes(stack.toLowerCase()))
+  ) {
     total += 20
-    scoreBreakdown.cleanAngularTitleBonus = 20
+    scoreBreakdown.cleanTitleBonus = 20
   }
-  if (FE.some((word) => title.includes(word))) {
+
+  if (queryWords(profile.searchQueries).some((word) => title.includes(word))) {
     total += 12
-    scoreBreakdown.frontendTitleBonus = 12
+    scoreBreakdown.queryTitleBonus = 12
   }
-  if (SENIOR.some((word) => title.includes(word))) {
-    total += 15
-    scoreBreakdown.seniorityBonus = 15
-  } else if (title.includes('mid')) {
-    total += 5
-    scoreBreakdown.seniorityBonus = 5
+
+  const titleLevel = titleSeniority(title)
+  const userLevel = seniorityLevel(profile.seniority)
+  if (titleLevel && userLevel) {
+    if (titleLevel === userLevel) {
+      total += 15
+      scoreBreakdown.seniorityBonus = 15
+    } else if (titleLevel === 'mid' || userLevel === 'mid') {
+      total += 5
+      scoreBreakdown.seniorityBonus = 5
+    } else {
+      // opposite ends only: junior title for a senior user (and vice versa)
+      total -= 20
+      scoreBreakdown.seniorityPenalty = -20
+    }
   }
-  if (JUNIOR.some((word) => title.includes(word))) {
-    total -= 20
-    scoreBreakdown.juniorPenalty = -20
-  }
+
   if (isRemote(job)) {
     total += 8
     scoreBreakdown.remoteBonus = 8
@@ -289,6 +324,33 @@ function scoreJob(job: RawJob, user: UserDocument) {
     score: Math.max(0, Math.min(100, total)),
     scoreBreakdown,
   }
+}
+
+function titleSeniority(title: string) {
+  if (JUNIOR.some((word) => title.includes(word))) {
+    return 'junior'
+  }
+  if (SENIOR.some((word) => title.includes(word))) {
+    return 'senior'
+  }
+  if (title.includes('mid')) {
+    return 'mid'
+  }
+  return null
+}
+
+function seniorityLevel(seniority: string) {
+  const value = seniority.toLowerCase()
+  if (['senior', 'lead', 'principal', 'staff'].includes(value)) {
+    return 'senior'
+  }
+  if (value === 'junior') {
+    return 'junior'
+  }
+  if (value === 'mid') {
+    return 'mid'
+  }
+  return null
 }
 
 function textOf(job: RawJob) {
@@ -312,13 +374,6 @@ function region(job: RawJob) {
     return 'egypt'
   }
   return null
-}
-
-function isBackendPrimary(title: string, user: UserDocument) {
-  if ((user.profile?.excludeStacks ?? []).some((stack) => title.includes(stack))) {
-    return true
-  }
-  return /\bjava\b/i.test(title)
 }
 
 function pickCv(job: RawJob) {
@@ -347,6 +402,6 @@ function remoteLabel(job: RawJob) {
 }
 
 function pitch(matched: string[], cv: string) {
-  const top = matched.length ? matched.slice(0, 5).join(', ') : 'your Angular / front-end stack'
+  const top = matched.length ? matched.slice(0, 5).join(', ') : 'your profile'
   return `Matches ${top}. Recommended CV: ${cv}.`
 }
